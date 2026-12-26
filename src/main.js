@@ -143,7 +143,9 @@ const STRINGS = {
 const lenis = new Lenis({ lerp: calm ? 1 : 0.085, smoothWheel: !calm, anchors: false });
 const engine = new Engine();
 /** Resolves once the page has been still for a moment, so heavy preparation never lands in the middle of a turn. */
+let entering = false; // true while the screens slide: nothing else may use the graphics card then
 const quiet = async () => {
+	while (!$('.intro').classList.contains('gone')) await wait(200);
 	const from = performance.now();
 	while (performance.now() - stirred < 400 && performance.now() - from < 6000) await wait(120);
 };
@@ -717,7 +719,7 @@ function frame(now) {
 	for (const v of engine.views) v.on = onView(v.canvas.getBoundingClientRect());
 	S.raining ||= views.rain.getBoundingClientRect().top < vh * 0.62;
 	// The page in your hand is print: its 3D holds still while it turns, which keeps the turn smooth.
-	if (!(turning && now - stirred < 180) && !aside.open) engine.frame(dt);
+	if (!(turning && now - stirred < 180) && !aside.open && !entering) engine.frame(dt);
 }
 
 function layout() {
@@ -738,7 +740,8 @@ addEventListener('resize', () => {
 const intro = $('.intro');
 lenis.stop();
 (async () => {
-	const min = wait(calm ? 0 : 1100);
+	// The lamp catches and the shadow settles before the screens move.
+	const min = wait(calm ? 0 : 2100);
 	const fonts = Promise.all(['900 100px "Londrina Solid"', '400 40px "Potta One"', '400 20px "LINE Seed JP"', '700 20px "LINE Seed JP"', '400 40px "Reggae One"'].map((f) => document.fonts.load(f, f.includes('Reggae') ? 'Aa麺走餃' : 'TOKYO DRIFTa')));
 	// The giant name is spaced from this one font, so on a slow line it is spaced again the moment the font lands.
 	// Each font file is watched on its own: fonts.load() would also wait for files this word never uses.
@@ -748,35 +751,45 @@ lenis.stop();
 	$$('[data-word]').forEach(drawWord);
 	$$('[data-warp]').forEach(warp);
 	measure();
-	const say = ['Lifting the noodles…', 'Halving the eggs…', 'Crisping the gyoza…'];
-	const prog = (v) => (root.style.setProperty('--load', v), ($('.say').textContent = say[Math.min(2, Math.floor(v * 3))]));
+	let built;
+	const noGl = (e) => root.classList.contains('no-gl') || (console.warn('3D is off, showing stills instead:', e.message), root.classList.add('no-gl'));
 	try {
-		await engine.build([{ canvas: views.hero, make: (k) => hero(k, S) }, { canvas: views.build, make: (k) => build(k, S) }, { canvas: views.drinks, make: (k) => drinks(k, S) }, { canvas: views.rain, make: (k) => rain(k, S) }, { canvas: views.drift, make: (k) => drift(k, S) }], prog);
-		ready = true;
+		built = engine.build([{ canvas: views.hero, make: (k) => hero(k, S) }, { canvas: views.build, make: (k) => build(k, S) }, { canvas: views.drinks, make: (k) => drinks(k, S) }, { canvas: views.rain, make: (k) => rain(k, S) }, { canvas: views.drift, make: (k) => drift(k, S) }], () => {}).then(() => (ready = true));
+		// Never keep anybody standing outside: on a slow phone the screens open anyway and the bowl follows.
+		built.catch(() => {});
+		await Promise.race([built, wait(7000)]);
 	} catch (e) {
-		console.warn('3D is off, showing stills instead:', e.message);
-		root.classList.add('no-gl');
+		noGl(e);
 	}
-	prog(1);
+	built?.catch(noGl);
 	await min;
 	measure();
 	bends?.prime();
 	requestAnimationFrame(frame);
-	if (!calm) {
-		intro.classList.add('named');
-		await wait(1250);
-		intro.classList.add('set');
-		await wait(900);
+	const near = $('#hero');
+	entering = !calm;
+	if (calm) {
+		near.classList.add('near');
+		intro.classList.add('fade');
+	} else {
+		// Walk on until the doorway is wider and taller than the screen.
+		const d = $('.sho-door').getBoundingClientRect();
+		intro.style.setProperty('--push', (Math.max(innerWidth / (2 * d.width), innerHeight / d.height, 1.2) * 1.16).toFixed(3));
+		intro.classList.add('crack');
+		await wait(360);
+		intro.classList.add('open');
+		near.classList.add('near');
+		await wait(1000);
 	}
-	intro.classList.add('up');
-	await wait(calm ? 0 : 420);
+	entering = false;
 	S.enter = 1;
+	await wait(calm ? 0 : 700);
 	document.body.classList.remove('loading');
 	// The first screen is all in view, so its words need no scrolling to appear.
 	$$('.hero [data-rise]').forEach((e) => e.classList.add('in'));
 	$$('[data-rise], [data-ink], [data-soft]').forEach((e) => seen.observe(e));
 	lenis.start();
-	await wait(1100);
+	await wait(calm ? 400 : 700);
 	intro.classList.add('gone');
 	document.fonts.ready.then(layout);
 	// Have every photo decoded before its page is uncovered.

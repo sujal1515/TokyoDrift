@@ -16,6 +16,8 @@
 "geo":{"@type":"GeoCoordinates","latitude":12.8631238,"longitude":74.8464933},
 "openingHoursSpecification":{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],"opens":"11:30","closes":"23:30"}}
 </script>
+<link rel="preload" as="image" href="/stills/door-pair.webp" media="(min-aspect-ratio: 7/10)">
+<link rel="preload" as="image" href="/stills/door-pair-tall.webp" media="(max-aspect-ratio: 7/10)">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/londrina-solid/files/londrina-solid-latin-900-normal.woff2">
 </head>
 <body class="loading">
@@ -38,11 +40,18 @@
   <symbol id="mini" viewBox="8 5 46 54"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M23 8v20c0 5-3 8-7 7M29 8v27M35 8v27M41 8v19c0 5 3 8 9 9"/></g><path fill="currentColor" d="M11 41h42c0 10-8 15-14 16H25c-6-1-14-6-14-16z"/></symbol>
 </svg>
 
-<div class="intro" role="status" aria-live="polite">
-  <div class="panels"><i></i><i></i><i></i><i></i><i></i></div>
-  <div class="wait"><svg><use href="#mark"/></svg><p class="pill say">Lifting the noodles…</p><div class="load"><b></b></div></div>
-  <div class="drop"><div class="word" data-word="intro" aria-hidden="true"></div><p class="pill ready">Doors opening!</p></div>
-  <p class="corner" lang="ja">いらっしゃいませ！</p>
+<!-- The way in: sliding screens that open onto the page. No loader; the kitchen gets ready behind them. -->
+<div class="intro" aria-hidden="true">
+  <i class="sho-glare"></i>
+  <div class="sho-front">
+    <div class="sho-side l"><i class="sho-paper"></i><i class="sho-wood"></i></div>
+    <div class="sho-side r"><i class="sho-paper"></i><i class="sho-wood"></i></div>
+    <div class="sho-door l"><i class="sho-paper"></i><div class="sho-cast"><i></i><i></i></div><i class="sho-wood"></i></div>
+    <div class="sho-door r"><i class="sho-paper"></i><div class="sho-cast"><i></i><i></i></div><i class="sho-wood"></i></div>
+    <i class="sho-beam"></i><i class="sho-sill"></i><i class="sho-sign"></i>
+    <i class="sho-dusk"></i>
+  </div>
+  <i class="sho-lamp l"></i><i class="sho-lamp r"></i>
 </div>
 
 <header class="top">
