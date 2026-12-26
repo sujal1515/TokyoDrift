@@ -1,0 +1,210 @@
+@import './fonts.css';
+
+:root {
+	/* The sunset five: coolors.co/palette/f3b700-faa300-e57c04-ff6201-f63e02 */
+	--sun: #f3b700; --amber: #faa300; --tiger: #e57c04; --blaze: #ff6201; --shu: #f63e02;
+	/* Two quiet neutrals and the shades between shu and ink */
+	--ink: #23100a; --rice: #fff3dc; --rice-2: #fff8ea; --rice-3: #ffe9c2;
+	--line: #c92f45; /* the red of the border */
+	--dusk-1: #ce3505; --dusk-2: #7a2407; --amber-2: #f79500;
+	--wide: 'Potta One', 'LINE Seed JP', sans-serif; --tall: 'Londrina Solid', 'Potta One', 'Arial Narrow', sans-serif;
+	--body: 'LINE Seed JP', sans-serif; --script: 'Reggae One', cursive;
+	--pad: clamp(1.15rem, 4vw, 4rem); --edge: clamp(9px, 1.2vw, 22px); --bar: 4.6rem; --gate: 16rem; --out: cubic-bezier(0.16, 1, 0.3, 1); --back: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--shu); scrollbar-color: var(--shu) var(--ink); scrollbar-gutter: stable; }
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-stopped { overflow: hidden; }
+body { font: 400 1rem/1.55 var(--body); color: var(--rice); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+main { overflow-x: clip; position: relative; z-index: 1; }
+a { color: inherit; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+ul, ol { list-style: none; padding: 0; }
+img, svg, canvas { display: block; }
+img { max-width: 100%; height: auto; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+:is(.kenbaiki, .foot) :focus-visible { outline-color: var(--sun); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.skip { position: fixed; left: 1rem; top: -4rem; z-index: 99; background: var(--rice); color: var(--ink); padding: 0.6rem 1rem; border-radius: 2rem; }
+.skip:focus { top: 1rem; }
+
+.shu { background: var(--shu); color: var(--rice); --cut: var(--shu); }
+.blaze { background: var(--blaze); color: var(--ink); --cut: var(--blaze); }
+.tiger { background: var(--tiger); color: var(--ink); --cut: var(--tiger); }
+.amber { background: var(--amber); color: var(--ink); --cut: var(--amber); }
+.sunny { background: var(--sun); color: var(--ink); --cut: var(--sun); }
+.rice { background: var(--rice); color: var(--ink); --cut: var(--rice); }
+.rice2 { background: var(--rice-2); color: var(--ink); --cut: var(--rice-2); }
+section { position: relative; }
+.pad { padding-inline: var(--pad); }
+.wide { font-family: var(--wide); font-weight: 400; text-transform: uppercase; line-height: 1.04; letter-spacing: -0.015em; }
+h2.wide { font-size: clamp(2rem, min(4vw, 7.4vh), 4.4rem); text-wrap: balance; }
+/* Station number and name, as on a platform sign */
+.sign { display: inline-flex; align-items: center; gap: 0.7rem; margin-bottom: 1.1rem; color: var(--ink); }
+.sign > b { background: var(--rice-2); color: var(--ink); border: 4px solid var(--ink); border-radius: 0.6rem; padding: 0.3rem 0.45rem 0.35rem; font: 800 1.15rem/1 var(--body); text-align: center; }
+.sign > b i { display: block; font-size: 0.62rem; font-style: normal; margin-bottom: 0.1rem; }
+.sign strong { display: block; font: 400 1.15rem/1.2 var(--wide); }
+.sign em { font: 700 0.9rem/1.2 var(--body); }
+.script { font: 400 clamp(1.7rem, 3.1vw, 3.1rem)/1.08 var(--script); text-transform: uppercase; }
+.warp { font: 400 clamp(3rem, 5.6vw, 6rem)/1 var(--tall); text-transform: uppercase; white-space: nowrap; display: inline-block; }
+.warp > span { display: inline-block; white-space: pre; transform-origin: 50% 100%; }
+/* The page turn between two sections; passage.js drives it */
+main > section { isolation: isolate; will-change: transform; } /* kept ready, so a turn never starts with a stutter */
+/* The shadow fills any sliver above a page that is a little shorter than the screen */
+.leaving { z-index: 1; box-shadow: 0 -40vh var(--cut); }
+.peel { visibility: hidden; position: fixed; left: 0; top: 0; z-index: 3; pointer-events: none; }
+
+.pill { display: inline-flex; align-items: center; gap: 0.6em; border-radius: 9em; font: 800 clamp(0.72rem, 0.86vw, 0.95rem)/1 var(--body); text-transform: uppercase; text-decoration: none; padding: 0.95em 1.4em; position: relative; overflow: hidden; isolation: isolate; transition: color 0.35s; white-space: nowrap; }
+.ar { width: 1.15em; height: 1.15em; }
+/* Yolk rises inside a pill on hover, like sauce filling a dish. */
+a.pill::before, .opts button::before { content: ''; position: absolute; inset: -1px; background: var(--sun); translate: 0 104%; transition: translate 0.5s var(--out); z-index: -1; border-radius: inherit; }
+@media (hover: hover) {
+	a.pill:hover, .opts button:hover { color: var(--ink); }
+	a.pill:hover::before, .opts button:hover::before { translate: 0 0; }
+}
+.opts { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.opts button { position: relative; overflow: hidden; isolation: isolate; border-radius: 9em; font-weight: 700; font-size: 0.95rem; line-height: 1; padding: 0.72em 1.15em; box-shadow: inset 0 0 0 2px currentColor; transition: color 0.35s, scale 0.4s var(--back); }
+.opts button:active { scale: 0.94; }
+.opts button::before { background: var(--rice); }
+.opts button[aria-pressed='true'] { background: var(--ink); color: var(--rice); box-shadow: none; }
+.opts button[aria-pressed='true']::before { display: none; }
+
+/* Letters that rise into place, and lettering that inks itself in */
+[data-rise] .w { display: inline-block; white-space: nowrap; overflow: clip; overflow-clip-margin: 0.02em; vertical-align: top; padding-block: 0.06em; margin-block: -0.06em; }
+[data-rise] .c { display: inline-block; translate: 0 118%; transition: translate 1.1s var(--out); transition-delay: calc(var(--i) * 16ms); }
+[data-rise].in .c { translate: 0; }
+/* Everything else simply settles into place */
+[data-soft]:not(.in) { opacity: 0; }
+[data-soft].in { animation: settle 1.1s var(--out) backwards; }
+@keyframes settle { from { opacity: 0; transform: translateY(2rem); } }
+[data-ink] { display: inline-block; clip-path: inset(-30% 100% -30% -5%); transition: clip-path 1.5s cubic-bezier(0.5, 0, 0.2, 1); }
+[data-ink].in { clip-path: inset(-30% -8% -30% -5%); }
+
+/* ------------------------------------------------------------- intro */
+.intro { position: fixed; inset: 0; z-index: 50; color: var(--rice); --cut: var(--tiger); overflow: hidden; }
+.panels { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5, 1fr); }
+.panels i { background: var(--c); margin-right: -1px; transition: translate 0.95s cubic-bezier(0.76, 0, 0.2, 1); transition-delay: calc(var(--n) * 85ms); }
+.panels i:nth-child(1) { --c: var(--sun); --n: 0; }
+.panels i:nth-child(2) { --c: var(--amber); --n: 1; }
+.panels i:nth-child(3) { --c: var(--tiger); --n: 2; }
+.panels i:nth-child(4) { --c: var(--blaze); --n: 3; }
+.panels i:nth-child(5) { --c: var(--shu); --n: 4; }
+.intro.up .panels i { translate: 0 -101%; }
+.wait { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.5rem; transition: opacity 0.3s; }
+.wait svg { width: 5.4rem; height: 8.1rem; animation: bob 1.1s infinite alternate ease-in-out; }
+.say { background: var(--ink); text-transform: none; font: 700 1rem/1 var(--body); }
+.load { width: 13rem; height: 4px; border-radius: 4px; background: rgb(35 16 10 / 0.3); overflow: hidden; }
+.load b { display: block; height: 100%; background: var(--rice); transform-origin: 0 50%; scale: var(--load, 0) 1; }
+@keyframes bob { from { translate: 0 -5px; rotate: -3deg; } to { translate: 0 5px; rotate: 3deg; } }
+.corner { color: var(--ink); position: absolute; left: var(--pad); bottom: 1.8rem; font: 400 1rem var(--wide); transition: opacity 0.3s; }
+.drop { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.2rem; transition: opacity 0.4s, scale 0.6s var(--out); }
+.drop .word { width: min(74vw, 78rem); }
+.ready { background: var(--ink); color: var(--sun); rotate: -2.5deg; font-size: 1.05rem; scale: 0; transition: scale 0.5s var(--back); }
+.intro .l { translate: 0 -260%; transition: translate 0.85s cubic-bezier(0.3, 1.36, 0.5, 1); transition-delay: calc(var(--i) * 48ms); }
+.intro.named .wait { opacity: 0; }
+.intro.named .l { translate: 0 0; }
+.intro.set .ready { scale: 1; }
+.intro.up .drop { opacity: 0; scale: 1.14; }
+.intro.up .corner { opacity: 0; }
+.intro.gone { display: none; }
+
+/* ------------------------------------------------------------ top bar
+   Everything hangs on one line: the hero draws it, and the gate in the middle is that same line bent into a torii. */
+.top { --s: 1; position: fixed; inset: 0 0 auto; z-index: 40; height: calc(var(--bar) * 2); pointer-events: none; transition: translate 0.55s var(--out); }
+.top > * { position: absolute; top: var(--bar); transform: translateY(-50%) scale(var(--s)); pointer-events: auto; transition: translate 0.8s var(--out), transform 0.5s var(--out); }
+.top.away { translate: 0 -110%; }
+.top.away:focus-within { translate: 0; }
+.top.solid { --bar: 2.35rem; --s: 0.74; background: var(--rice-2); }
+.loading .top > * { translate: 0 -11rem; }
+/* A slice of narutomaki, the fishcake with the pink swirl */
+.fish { left: calc(var(--edge) + 2.6vw); width: 6.2rem; height: 6.2rem; color: var(--line); transform-origin: 0 50%; }
+.fish .slice, .shut .slice { position: absolute; inset: 0; width: 100%; height: 100%; rotate: var(--tilt, 0deg); transition: rotate 1.1s var(--out); }
+.fish > span { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.15rem; rotate: -7deg; color: var(--rice-2); font: 400 1.28rem/1 var(--script); text-transform: uppercase; transition: rotate 0.6s var(--back); }
+.swirl { width: 1.75rem; }
+.swirl path { stroke-dasharray: 1; }
+.fish em { position: absolute; right: -0.9rem; bottom: -0.1rem; padding: 0.4em 0.75em; border-radius: 9em; border: 2px solid var(--line); background: var(--rice-2); font: 800 0.85rem/1 var(--body); }
+@media (hover: hover) {
+	.fish:hover .slice, .shut:hover .slice { rotate: 103deg; }
+	.fish:hover > span { rotate: 4deg; }
+	.fish:hover .swirl path { animation: swirl 0.9s var(--out); }
+	.ema:hover { rotate: -7deg; }
+}
+@keyframes swirl { from { stroke-dashoffset: 1; } }
+.gate { left: 50%; width: var(--gate); margin-left: calc(var(--gate) / -2); aspect-ratio: 256 / 66; transform: translateY(calc(-100% + 2.5px)) scale(var(--s)); transform-origin: 50% 100%; color: var(--line); }
+.top.solid .gate { transform: translateY(-62%) scale(var(--s)); }
+.gate > svg { width: 100%; height: 100%; overflow: visible; }
+.roof { fill: currentColor; }
+.posts { fill: none; stroke: currentColor; stroke-width: 3; }
+.badge { position: absolute; left: 15%; right: 15%; top: 39%; bottom: 13%; display: flex; align-items: center; justify-content: center; gap: 0.4rem; text-decoration: none; white-space: nowrap; }
+.badge svg { width: 1.45rem; height: 1.45rem; }
+.badge b { font: 900 1.62rem/1 var(--tall); letter-spacing: 0.02em; text-transform: uppercase; }
+.status { position: absolute; left: 50%; top: 100%; translate: -50% -50%; display: flex; align-items: center; gap: 0.45em; padding: 0.35em 0; font: 800 0.68rem/1 var(--body); color: var(--ink); text-decoration: none; text-transform: uppercase; white-space: nowrap; }
+.status:hover { color: var(--line); }
+.status i { width: 0.7em; height: 0.7em; border-radius: 50%; background: var(--line); }
+.status.open i { background: #2f8f3a; }
+/* An ema, the little wooden wish plaque, for making one wish: a table */
+.ema { right: calc(var(--edge) + 2.6vw); width: 8.4rem; aspect-ratio: 132 / 86; color: var(--line); text-decoration: none; rotate: 7deg; transform-origin: 100% 50%; transition: translate 0.8s var(--out), rotate 0.8s var(--back), transform 0.5s var(--out) !important; }
+.ema svg { width: 100%; height: 100%; overflow: visible; }
+.plank { fill: var(--rice-2); stroke: currentColor; stroke-width: 3; stroke-linejoin: round; transition: fill 0.35s; }
+.cord { fill: none; stroke: currentColor; stroke-width: 2.4; }
+.ema circle { fill: currentColor; }
+.ema span { position: absolute; inset: 34% 0 4%; display: grid; place-items: center; font: 400 1.3rem/1 var(--script); text-transform: uppercase; transition: color 0.35s; }
+.ema:hover .plank { fill: var(--line); }
+.ema:hover :is(span, circle) { color: var(--rice-2); }
+
+/* -------------------------------------------------------- the side menu
+   The page slides off to the right and shows the wall behind it, hung with wooden slats as in an izakaya. */
+.wall { --far: 47vw; position: fixed; inset: 0; z-index: 0; background: var(--sun); color: var(--ink); visibility: hidden; }
+.aside .wall { visibility: visible; }
+.aside { background: var(--sun); }
+/* Without this, phones widen their layout to fit the page that slid away, and stretch the wall with it. */
+.aside body { overflow-x: clip; }
+.aside main, .aside .top, .aside .peel, .slip { transition: transform 0.62s cubic-bezier(0.3, 0.9, 0.3, 1); transform-origin: 50% 50vh; }
+.aside main { transform-origin: 50% var(--oy); clip-path: inset(var(--ct) 0 var(--cb)); }
+.aside.open :is(main, .top, .peel), .aside.open .slip { transform: translateX(var(--far, 47vw)) rotate(6deg) scale(0.96); transition: transform 0.85s cubic-bezier(0.22, 1.28, 0.42, 1); }
+.slip { position: fixed; inset: 0; z-index: 41; visibility: hidden; cursor: pointer; background: rgb(35 16 10 / 0); box-shadow: 0 0 3rem rgb(35 16 10 / 0); }
+.aside .slip { visibility: visible; transition: transform 0.62s cubic-bezier(0.3, 0.9, 0.3, 1), background 0.5s, box-shadow 0.5s; }
+.aside.open .slip { background: rgb(35 16 10 / 0.42); box-shadow: 0 0 3rem rgb(35 16 10 / 0.4); transition: transform 0.85s cubic-bezier(0.22, 1.28, 0.42, 1), background 0.6s, box-shadow 0.6s; }
+.wall-in { width: 45vw; height: 100vh; height: 100dvh; padding: clamp(1rem, 3.4vh, 2.2rem) 1.4rem clamp(1rem, 3.4vh, 2.2rem) clamp(1.2rem, 2.6vw, 3rem); display: flex; flex-direction: column; gap: clamp(0.8rem, 2.6vh, 1.8rem); }
+.ask { display: flex; justify-content: space-between; align-items: center; }
+.ask strong { font-size: clamp(1.9rem, 3.4vw, 3.6rem); }
+.shut { position: relative; flex: none; width: 4rem; height: 4rem; color: var(--line); }
+.shut .x { position: absolute; inset: 31%; color: var(--rice-2); }
+.wall nav { flex: 1; min-height: 0; max-height: 27rem; border-top: 5px solid var(--ink); }
+.slats { height: 100%; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: clamp(0.3rem, 0.5vw, 0.6rem); }
+.slats li { min-height: 0; transform-origin: 50% 0; }
+.slats a { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 1.9rem 0 0.9rem; background: var(--rice); color: var(--ink); border-radius: 0 0 0.5rem 0.5rem; text-decoration: none; transform-origin: 50% 0; transition: background 0.3s, color 0.3s, opacity 0.3s, translate 0.5s var(--back); }
+.slats a::before { content: ''; position: absolute; top: 0.6rem; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--sun); }
+.slats b { writing-mode: vertical-rl; font: 400 clamp(1.4rem, min(3.1vw, 6.2vh), 3.6rem)/1 var(--wide); letter-spacing: 0.04em; }
+.slats span { font: 900 clamp(1rem, 1.35vw, 1.5rem)/1 var(--tall); text-transform: uppercase; white-space: nowrap; }
+.slats [aria-current] { background: var(--line); color: var(--rice-2); }
+@media (hover: hover) {
+	.slats:hover a:not(:hover) { opacity: 0.62; }
+	.slats a:hover { background: var(--ink); color: var(--rice-2); translate: 0 0.7rem; }
+}
+.slats a:focus-visible { background: var(--ink); color: var(--rice-2); }
+.open .slats li { animation: hang 1s var(--out) backwards; animation-delay: calc(var(--i) * 45ms + 60ms); }
+@keyframes hang { 0% { transform: translateY(-105%) rotate(5deg); } 55% { transform: rotate(-2.5deg); } 78% { transform: rotate(1deg); } 100% { transform: none; } }
+.wall nav { overflow: clip; overflow-clip-margin: 1rem; }
+.peek { display: flex; align-items: center; gap: 1.2rem; }
+.peek img { width: clamp(6rem, 19vh, 11rem); aspect-ratio: 1.15; object-fit: cover; border-radius: 0.9rem; }
+.peek b { display: block; font: 900 clamp(1.5rem, 2.3vw, 2.5rem)/1 var(--tall); text-transform: uppercase; margin-bottom: 0.4rem; }
+.peek span { font-weight: 700; line-height: 1.4; }
+.peek.new > * { animation: settle 0.6s var(--out); }
+.wall-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.wall-foot .pill { background: var(--ink); color: var(--rice); font-size: 0.82rem; }
+.wall-foot a.pill:hover { color: var(--rice-2); }
+.wall-foot a.pill::before { background: var(--line); }
+.sound { width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--rice); color: var(--ink); display: grid; place-items: center; transition: background 0.3s, color 0.35s; }
+.sound svg { width: 1.25rem; }
+.sound .mute, .sound[aria-pressed='false'] .waves { display: none; }
+.sound[aria-pressed='false'] .mute { display: block; }
+
+/* ------------------------------------------------------------- cursor */
+.cursor { position: fixed; left: 0; top: 0; width: 1.1rem; height: 1.1rem; margin: -0.55rem; border-radius: 50%; background: var(--sun); border: 2.5px solid var(--ink); z-index: 60; pointer-events: none; display: grid; place-items: center; transition: width 0.45s var(--back), height 0.45s var(--back), margin 0.45s var(--back), opacity 0.3s; opacity: 0; }
+.cursor span { font: 800 0.72rem/1.05 var(--body); text-transform: uppercase; color: var(--ink); scale: 0; transition: scale 0.3s; white-space: nowrap; }
+.cursor .price { font: 900 0.98rem/1 var(--body); }
+.cursor.big { width: 5.4rem; height: 5.4rem; margin: -2.7rem; }
+.cursor.big span { scale: 1; }
+@media (hover: none) { .cursor { display: none; } }

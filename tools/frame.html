@@ -1,0 +1,66 @@
+<!doctype html><meta charset="utf-8"><title>Section viewer</title>
+<style>body{margin:0;background:#111;overflow:hidden}#g{display:grid;gap:6px;padding:6px}.b{overflow:hidden;background:#000}iframe{border:0;transform-origin:0 0;display:block}</style><div id="b" class="b"><iframe id="f"></iframe></div>
+<script>
+/** open(w,h) loads the site at that size; to('#menu',.4) rides to 40% of a section and settles every animation. */
+const f = document.getElementById('f'), nap = (ms) => new Promise((r) => setTimeout(r, ms));
+let W = 1366, H = 768;
+window.open_ = async (w, h) => {
+	W = w; H = h;
+	const s = Math.min(innerWidth / w, innerHeight / h);
+	f.width = w; f.height = h;
+	f.style.transform = `scale(${s})`;
+	document.getElementById('b').style.cssText = `width:${w * s}px;height:${h * s}px`;
+	f.src = '/?v=' + Math.random();
+	for (let i = 0; i < 100; i++) { await nap(400); const w = f.contentWindow;
+		if (w.__td?.engine?.all && !w.document.body.classList.contains('loading')) {
+			w.__q = []; w.__now = w.performance.now(); w.requestAnimationFrame = (c) => (w.__q.push(c), 1);
+			for (let j = 0; j < 40 && !w.__q.length; j++) await nap(100);
+			w.document.querySelector('.intro')?.classList.add('gone');
+			return i;
+		} }
+	return 'slow';
+};
+/** A hidden pane barely animates, so take over the page's clock and step it by hand. */
+const tick = (w, n) => { for (let i = 0; i < n; i++) { const q = w.__q.splice(0); w.__now += 16.7; q.forEach((c) => c(w.__now)); } };
+/** bend('#story', .4) stops 40% of the way into the change to that section. */
+window.bend = (sel, p, sec = 1) => to(sel, 0, sec, (p - 1) * H);
+window.to = async (sel, k = 0, sec = 4, off = 0) => {
+	const w = f.contentWindow, d = f.contentDocument, T = w.__td, e = d.querySelector(sel); let top = off; for (let n = e; n; n = n.offsetParent) top += n.offsetTop;
+	T.S.enter = 1;
+	T.lenis.scrollTo(top + (off ? 0 : k) * Math.max(sel === '#hero' ? H : 0, e.offsetHeight - H), { immediate: true, force: true });
+	tick(w, 3);
+	d.querySelectorAll('[data-rise],[data-ink],[data-soft],.card').forEach((x) => { const r = x.getBoundingClientRect(); if (r.top < H && r.bottom > 0) x.classList.add('in', 'seen'); });
+	for (const v of T.engine.views) { const r = v.canvas.getBoundingClientRect(); v.on = r.bottom > 0 && r.top < H; }
+	for (let i = 0; i < sec * 30; i++) { T.engine.t += 0.033; for (const v of T.engine.views) if (v.on) v.update(0.033, T.engine.t, v.w / v.h); }
+	for (const v of T.engine.views) if (v.on) T.engine.draw(v);
+	await nap(200);
+	d.getAnimations().forEach((a) => { try { if (a.effect.getComputedTiming().iterations !== Infinity) a.finish(); } catch {} });
+	return Math.round(w.scrollY);
+};
+/** True if anything sticks out sideways or text boxes collide. */
+/** Loads a size and rides to each stop, returning quickly so the caller can take a picture between. */
+window.spill = () => { const d = f.contentDocument.documentElement; return d.scrollWidth - d.clientWidth; };
+</script>
+<script>
+/** Drives the drift bowl: aims at each waiting topping in turn, then returns what it caught. */
+window.drive = async (sec = 6) => {
+	const T = f.contentWindow.__td, D = T.S.drift, v = T.engine.views.find((x) => x.canvas.dataset.view === 'drift');
+	D.live = true;
+	for (let i = 0; i < sec * 60; i++) {
+		const t = v.aim?.();
+		if (t) (D.x = t.x), (D.y = t.y);
+		T.engine.t += 0.0167;
+		v.update(0.0167, T.engine.t, v.w / v.h);
+	}
+	T.engine.draw(v);
+	await nap(200);
+	return [D.got.slice(), Math.round(D.metres)];
+};
+</script>
+<script>
+/** Leaves the bowl idling for a minute at each shape of screen; the smallest gap to a topping must stay above 0. */
+window.idle = (shapes = [2.4, 1.78, 1.5, 1.33, 1, 0.86, 0.75, 0.6]) => {
+	const v = f.contentWindow.__td.engine.views.find((x) => x.canvas.dataset.view === 'drift');
+	return shapes.map((a) => { let m = 9; for (let i = 0; i < 3600; i++) { v.update(0.0167, i / 60, a); m = Math.min(m, v.gap()); } return [a, +m.toFixed(2)]; });
+};
+</script>
