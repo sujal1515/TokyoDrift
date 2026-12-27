@@ -131,7 +131,7 @@ class Trail {
 	}
 }
 
-export function drift(kit, S) {
+export async function drift(kit, S) {
 	const { M, mobile } = kit, D = S.drift;
 	const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24, 1, 0.1, 80);
 	const k = lights(scene, { size: 4.4, map: mobile ? 1024 : 2048, pos: [2.6, 9, -1.9] });
@@ -156,7 +156,7 @@ export function drift(kit, S) {
 	// The bowl starts plain. Its toppings are already inside, waiting to be earned.
 	const { group, parts } = X.ramen(M, { mobile: true, spoonOn: false });
 	TOPPINGS.forEach((n) => (parts[n].visible = false));
-	kit.shade(group, 'ramen-drift');
+	await kit.shade(group, 'ramen-drift');
 	const car = new THREE.Group(), body = new THREE.Group();
 	body.add(group);
 	car.add(body);
@@ -165,9 +165,10 @@ export function drift(kit, S) {
 	const st = steam(1.9, 1.9, 0.1, '#ffffff');
 	scene.add(st);
 
-	const items = TOPPINGS.map((kind, i) => {
+	const items = await Promise.all(TOPPINGS.map(async (kind, i) => {
+		await kit.turn();
 		const g = new THREE.Group(), o = X.loose(M, kind, mobile);
-		kit.shade(o, 'loose-' + kind, { floating: true });
+		await kit.shade(o, 'loose-' + kind, { floating: true });
 		o.traverse((m) => m.isMesh && (m.castShadow = true));
 		o.rotation.set(...LEAN[kind]);
 		g.add(o);
@@ -177,7 +178,7 @@ export function drift(kit, S) {
 		spot.renderOrder = -5;
 		scene.add(spot);
 		return { kind, g, spot, i, x: 0, z: 0, fly: -1, got: false, pop: 0 };
-	});
+	}));
 
 	const p = new V3(0, 0, 0.6), v = new V3(), tgt = new V3(), ray = new V3(), out = new V3();
 	let head = 0.6, turn = 0, roll = 0, pitch = 0, resets = 0, idle = 9, win = -1, asp0 = 0, tall0 = null, puff = 0, area = { x0: -3, x1: 3, z0: -3, z1: 3 };

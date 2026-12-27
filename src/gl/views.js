@@ -65,7 +65,7 @@ const FACE = {
 };
 
 /* ---------------------------------------------------------------- the hero */
-export function hero(kit, S) {
+export async function hero(kit, S) {
 	const { M, mobile } = kit;
 	const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, 0.1, 60);
 	const k = lights(scene, { size: 3.6, map: mobile ? 1024 : 2048 });
@@ -73,7 +73,7 @@ export function hero(kit, S) {
 
 	const spin = new THREE.Group();
 	const bowl = X.ramen(M, { mobile, spoonOn: false });
-	kit.shade(bowl.group, 'ramen');
+	await kit.shade(bowl.group, 'ramen');
 	bowl.group.rotation.y = 0.35;
 	spin.add(bowl.group);
 	scene.add(spin);
@@ -95,23 +95,24 @@ export function hero(kit, S) {
 
 	// Loose ingredients, each with its own space: float.js keeps them from ever touching.
 	const r = rng(4);
-	const bits = [
+	const bits = await Promise.all([
 		['egg', 0.46, -1], ['maki', 0.42, 1], ['karaage', 0.45, -1], ['egg', 0.47, 1], ['chili', 0.4, -1], ['lemon', 0.36, 1], ['shiitake', 0.38, -1],
 		['gyoza', 0.5, 1], ['gyoza', 0.5, -1], ['naruto', 0.36, 1], ['negi', 0.2, -1], ['negi', 0.2, 1], ['nori', 0.4, -1], ['chashu', 0.42, 1],
-	].map(([kind, R, side], i) => {
+	].map(async ([kind, R, side], i) => {
+		await kit.turn();
 		const g = new THREE.Group(), o = X.loose(M, kind), sc = R / centre(o), tip = new THREE.Group();
-		kit.shade(o, 'loose-' + kind, { floating: true });
+		await kit.shade(o, 'loose-' + kind, { floating: true });
 		// Its best side faces the camera; it sways there instead of tumbling.
 		tip.add(o);
 		tip.rotation.set(FACE[kind][0], FACE[kind][1] * side, FACE[kind][2] * side);
 		g.add(tip);
 		return { g, sc, r: R, side, i, ph: r() * 6.28, w: 0, rot: 0, roll: (r() - 0.5) * 0.5 };
-	});
+	}));
 	const fl = new Floaters(bits);
 	const late = fl.items; // the engine adds each one to the scene when it is ready
 	const m = { x: 0, y: 0 }, ray = new V3();
 	for (let i = 0; i < 90; i++) lift.step(hand, 0.016, i * 0.016);
-	let enter = 0;
+	let enter = S.enter; // already inside: the picture that stood in for it shows the noodles lifted
 	return {
 		scene, camera, exposure: 1.02, late,
 		update(dt, t, asp) {
@@ -168,7 +169,7 @@ export const BROTHS = {
 	dark: ['#260d06', '#6a2a12', '#b35c22', '#6b1206', 0.7],
 };
 export const GYOZA_X = 6.4;
-export function build(kit, S) {
+export async function build(kit, S) {
 	const { M, mobile } = kit;
 	const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, 0.1, 60);
 	const k = lights(scene, { size: 3.1, map: mobile ? 1024 : 2048 });
@@ -184,7 +185,7 @@ export function build(kit, S) {
 	const turn = new THREE.Group();
 	turn.position.y = 0.11;
 	const { group, parts } = X.ramen(M, { mobile, spoonOn: false });
-	kit.shade(group, 'ramen');
+	await kit.shade(group, 'ramen');
 	parts.nori.traverse((m) => (m.castShadow = false)); // its long shadow would fall off the tray
 	// Its own broth, so the colour can change without touching the hero bowl.
 	const broth = parts.broth, own = M.broth.clone(), u = {};
@@ -219,7 +220,7 @@ export function build(kit, S) {
 	let lastNegi = -1;
 
 	const gy = X.gyozaPlate(M), gturn = new THREE.Group();
-	kit.shade(gy.group, 'gyoza-plate');
+	await kit.shade(gy.group, 'gyoza-plate');
 	gturn.position.set(GYOZA_X, 0.11, 0);
 	gturn.add(gy.group);
 	scene.add(gturn);
@@ -328,21 +329,21 @@ export const MATCHA = {
 	'Coconut cream': ['#f4efe4', '#fbf8ef'],
 	Vanilla: ['#f3e3b5', '#f7efdb'],
 };
-export function drinks(kit, S) {
+export async function drinks(kit, S) {
 	const { M, mobile } = kit;
 	const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24, 1, 0.1, 60);
 	const k = lights(scene, { size: 2.6, map: 1024 });
 	k.target.position.set(0, 1, 0);
-	const mk = (kind, x, tilt) => {
+	const mk = async (kind, x, tilt) => {
 		const d = X.drink(M, kind, false), g = new THREE.Group();
-		kit.shade(d.group, kind);
+		await kit.shade(d.group, kind);
 		g.add(d.group);
 		d.group.position.y = -0.95;
 		g.userData = { x, tilt, k: 0, v: 0 };
 		scene.add(g);
 		return { ...d, g };
 	};
-	const a = mk('kohi', -0.86, 0.13), b = mk('matcha', 0.86, -0.15);
+	const a = await mk('kohi', -0.86, 0.13), b = await mk('matcha', 0.86, -0.15);
 	// Ice thrown up by the clink.
 	const r = rng(2);
 	const ice = [...Array(mobile ? 8 : 14)].map(() => {
@@ -397,7 +398,7 @@ export function drinks(kit, S) {
 }
 
 /* ------------------------------------------------- the pile behind the word */
-export function rain(kit, S) {
+export async function rain(kit, S) {
 	const { M, mobile } = kit;
 	const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(0, 1, 1, 0, -2000, 2000);
 	const k = lights(scene, { size: 900, map: 2048, pos: [420, 640, 520] });
@@ -414,9 +415,10 @@ export function rain(kit, S) {
 		? ['gyoza', 'bowl', 'maki', 'egg', 'karaage', 'gyoza', 'chashu', 'maki', 'karaage', 'egg', 'shiitake']
 		: ['gyoza', 'maki', 'bowl', 'karaage', 'egg', 'gyoza', 'chashu', 'gyoza', 'maki', 'karaage', 'shiitake', 'gyoza', 'egg', 'bowl', 'lemon', 'gyoza', 'karaage', 'maki', 'chashu', 'egg', 'karaage', 'gyoza', 'shiitake'];
 	const r = rng(31);
-	const items = order.map((kind, i) => {
+	const items = await Promise.all(order.map(async (kind, i) => {
+		await kit.turn();
 		const g = new THREE.Group(), o = kind === 'bowl' ? X.miniBowl(M) : X.loose(M, kind, true), tip = new THREE.Group();
-		kit.shade(o, 'pile-' + kind, { floating: kind !== 'bowl' });
+		await kit.shade(o, 'pile-' + kind, { floating: kind !== 'bowl' });
 		o.rotation.y += (r() - 0.5) * (kind === 'gyoza' ? 0.9 : 3);
 		tip.add(o);
 		tip.rotation.x = TIP[kind];
@@ -426,7 +428,7 @@ export function rain(kit, S) {
 		g.visible = false;
 		scene.add(g);
 		return { kind, g, i, w: b.max.x - b.min.x, h: b.max.y - b.min.y, body: null, at: i * 0.13 };
-	});
+	}));
 	let W = 1, H = 1, base = 0, u = 90, clock = 0, walls = [], pokes = 0, tosses = 0, still = 0;
 	const spawn = (it) => {
 		const bw = it.w * 0.97, bh = it.h * 0.97;

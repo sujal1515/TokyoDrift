@@ -62,7 +62,12 @@ const TILE = {
 	grain: ['vec3 v=pv(q,30.); float h=.6*sqrt(max(0.,1.-v.x*v.x*1.3))+.25*v.z; v=pv(q+.2,76.); h+=.2*(1.-v.x);', 0.02],
 };
 const tiles = {};
-export function makeTiles(renderer, size = 512) {
+export function makeTiles(renderer, size) {
+	for (const _ of tileSteps(renderer, size));
+}
+/** One tile at a time, so the page can breathe between them. */
+export function* tileSteps(renderer, size = 512) {
+	if (tiles.crust) return;
 	const vs = 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }';
 	const lib = `varying vec2 v;
 		vec2 hh(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }
@@ -79,7 +84,7 @@ export function makeTiles(renderer, size = 512) {
 			void main(){ vec2 g=vec2(H(-1.,0.)-H(1.,0.),H(0.,-1.)-H(0.,1.))*k/(2.*e);
 			gl_FragColor=vec4(clamp(g*.25,-.5,.5)+.5,clamp(H(0.,0.),0.,1.),1.); }`,
 	});
-	const nq = new FullScreenQuad(nMat), prev = renderer.getRenderTarget();
+	const nq = new FullScreenQuad(nMat), prev = renderer.getRenderTarget(), made = {};
 	for (const [name, [body, amp]] of Object.entries(TILE)) {
 		const hq = new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, vertexShader: vs, fragmentShader: `${lib} void main(){ vec2 q=v; ${body} gl_FragColor=vec4(h,0.,0.,1.); }` }));
 		renderer.setRenderTarget(hRT);
@@ -88,11 +93,13 @@ export function makeTiles(renderer, size = 512) {
 		nMat.uniforms.k.value = amp;
 		renderer.setRenderTarget(rt);
 		nq.render(renderer);
-		tiles[name] = rt.texture;
+		made[name] = rt.texture;
 		hq.material.dispose();
 		hq.dispose();
+		renderer.setRenderTarget(prev);
+		yield;
 	}
-	renderer.setRenderTarget(prev);
+	Object.assign(tiles, made);
 	hRT.dispose();
 	nMat.dispose();
 	nq.dispose();
@@ -217,11 +224,21 @@ const done = new Map();
  * key: reuse the answer for an identical group. floating: lit evenly all round.
  */
 export function occlude(R, group, key, o = {}) {
-	measure(R, group, key, o);
+	for (const _ of measure(R, group, key, o));
+	settle(group, o);
+}
+/** The same, but hands the page back every few milliseconds. */
+export async function occludeGently(R, group, key, o = {}) {
+	let t = performance.now();
+	for (const _ of measure(R, group, key, o))
+		if (performance.now() - t > 7) await new Promise((f) => setTimeout(f)), (t = performance.now());
+	settle(group, o);
+}
+function settle(group, o) {
 	// With the creases already dark, small and floating pieces need not cast live shadows as well.
 	group.traverse((m) => m.isMesh && (o.floating || m.isInstancedMesh || m.material.name === 'noodle') && (m.castShadow = false));
 }
-function measure(R, group, key, { dirs = 30, size = 192, floating = false, strength = 1 }) {
+function* measure(R, group, key, { dirs = 30, size = 192, floating = false, strength = 1 }) {
 	const list = [];
 	group.updateMatrixWorld(true);
 	group.traverse((m) => m.isMesh && m.material.name && m.material.name !== 'broth' && list.push(m));
@@ -284,9 +301,18 @@ function measure(R, group, key, { dirs = 30, size = 192, floating = false, stren
 		seen.push({ d, X, Y, rgt: new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), up: new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1), sky: floating ? 1 : 0.35 + 0.65 * Math.max(0, y) });
 	}
 	R.readRenderTargetPixels(rt, 0, 0, W, rows * size, px);
+	hidden.forEach((m) => (m.visible = true));
+	scene.overrideMaterial = null;
+	if (parent) parent.add(group);
+	else scene.remove(group);
+	R.setRenderTarget(was);
+	R.setClearColor(col, al);
+	R.shadowMap.needsUpdate = au;
+	rt.dispose();
 	for (const { d, X, Y, rgt, up, sky } of seen) {
 		for (const { P, N, n, hit, all } of pts)
 			for (let i = 0; i < n; i++) {
+				if (i % 4096 === 0) yield;
 				const o = i * 3;
 				let w = N ? N[o] * d.x + N[o + 1] * d.y + N[o + 2] * d.z : 0.6;
 				if (w <= 0.03) continue;
@@ -299,14 +325,6 @@ function measure(R, group, key, { dirs = 30, size = 192, floating = false, stren
 				if (depth < r * 1.2 - (x * d.x + yy * d.y + z * d.z) - bias) hit[i] += w;
 			}
 	}
-	hidden.forEach((m) => (m.visible = true));
-	scene.overrideMaterial = null;
-	if (parent) parent.add(group);
-	else scene.remove(group);
-	R.setRenderTarget(was);
-	R.setClearColor(col, al);
-	R.shadowMap.needsUpdate = au;
-	rt.dispose();
 	const out = pts.map(({ m, n, hit, all }) => {
 		const a = new Uint8Array(n);
 		for (let i = 0; i < n; i++) a[i] = Math.min(255, (all[i] ? hit[i] / all[i] : 0) * 255 * strength);

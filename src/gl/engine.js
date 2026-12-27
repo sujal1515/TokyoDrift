@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { createMaterials } from './materials.js';
-import { occlude } from './surface.js';
+import { tileSteps, occludeGently } from './surface.js';
 
 // Film-like response: clean whites, deep creases, and oranges that turn gold rather than pink as they brighten.
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
@@ -57,63 +57,100 @@ export class Engine {
 		this.views = [];
 		this.t = 0;
 		this.dpr = this.maxDpr();
-		try {
-			this.renderer = makeRenderer();
-		} catch {
-			return; // no WebGL here: build() reports it and the page falls back to stills
-		}
-		this.renderer.shadowMap.autoUpdate = false;
-		this.gl = this.renderer.domElement;
 	}
 	maxDpr() {
 		const px = innerWidth * innerHeight;
 		return Math.max(0.75, Math.min(devicePixelRatio || 1, 1.75, Math.sqrt((this.mobile ? 1.1e6 : 2.6e6) / px)));
 	}
-	/** makers: [{ canvas, make(kit) }]; progress reports real work to the loader. */
-	async build(makers, progress) {
-		if (!this.renderer) throw new Error('WebGL is not available');
-		const breathe = () => new Promise((f) => setTimeout(f, 0));
-		const t0 = performance.now(), M = (this.M = createMaterials(this.renderer, { mobile: this.mobile }));
-		const shade = (group, key, o) => occlude(this.renderer, group, key, { dirs: this.mobile ? 18 : 30, size: this.mobile ? 144 : 192, ...o });
-		const kit = { M, mobile: this.mobile, env: studio(this.renderer), shade };
-		progress(0.1);
-		await breathe();
-		for (let i = 0; i < makers.length; i++) {
-			const v = makers[i].make(kit);
-			v.canvas = makers[i].canvas;
+	/**
+	 * makers: [{ canvas, make(kit) }]. Resolves when the first scene is showing; the others follow behind it.
+	 * The page is already in use by now, so the work is cut into small steps, and before each one this.pause()
+	 * waits for the visitor's hand to be still. this.next(makers) says which scene is wanted soonest.
+	 */
+	async build(makers, added) {
+		const t0 = performance.now(), rest = async () => {
+			await new Promise((f) => setTimeout(f));
+			await this.pause?.();
+		};
+		this.renderer = makeRenderer(); // throws where there is no WebGL
+		this.renderer.shadowMap.autoUpdate = false;
+		this.renderer.debug.checkShaderErrors = import.meta.env.DEV; // asking makes the page wait for the graphics chip
+		this.gl = this.renderer.domElement;
+		await rest();
+		for (const _ of tileSteps(this.renderer, this.mobile ? 256 : 512)) await rest();
+		const M = (this.M = createMaterials(this.renderer, { mobile: this.mobile }));
+		await rest();
+		const env = studio(this.renderer);
+		// Pieces are made one at a time, however many ask at once.
+		let queue = Promise.resolve();
+		const turn = () => (queue = queue.then(rest));
+		const shade = (group, key, o) => (queue = queue.then(rest).then(() => occludeGently(this.renderer, group, key, { dirs: this.mobile ? 18 : 30, size: this.mobile ? 144 : 192, ...o })));
+		const kit = { M, mobile: this.mobile, env, shade, turn }, todo = [...makers];
+		const add = async () => {
+			const m = (await this.next?.(todo)) || todo[0];
+			todo.splice(todo.indexOf(m), 1);
+			await rest();
+			const v = await m.make(kit);
+			v.canvas = m.canvas;
 			v.ctx = v.canvas.getContext('2d');
-			v.scene.environment = kit.env;
+			v.scene.environment = env;
 			this.views.push(v);
-			progress(0.1 + (0.5 * (i + 1)) / makers.length);
-			await breathe();
-		}
-		this.resize();
-		const { late } = this.views[0];
-		this.views[0].late = null;
-		await this.warm(this.views[0]);
-		this.calibrate();
-		this.views[0].late = late;
-		progress(1);
+			added?.(v);
+			this.resize();
+			await rest();
+			return v;
+		};
+		const v = await add(), { late } = v;
+		v.late = null;
+		await this.warm(v);
+		// Timing holds the page up until the graphics chip is done, so it only ever happens at rest.
+		Promise.resolve(this.still?.()).then(() => this.calibrate());
 		this.took = Math.round(performance.now() - t0);
-		// The opening scene is ready, so let people in. The others finish behind it, one at a time.
 		(async () => {
-			const rest = [...this.views];
-			while (rest.length) {
-				const v = (await this.next?.(rest)) || rest[0]; // not while somebody is scrolling, if it can be helped
-				rest.splice(rest.indexOf(v), 1);
-				await this.warm(v);
-			}
+			v.late = late;
+			await this.join(v);
+			while (todo.length) await this.warm(await add());
 			this.all = Math.round(performance.now() - t0);
-		})();
+		})().catch((e) => console.error(e));
 	}
 	/** Compiles a scene's shaders off the main thread; it joins in once they are ready. */
 	async warm(v) {
 		v.update(0.016, 0.1, v.w / v.h);
-		await this.renderer.compileAsync(v.scene, v.camera).catch(() => {});
+		// One surface at a time: a whole scene at once can hold a phone up for over a second.
+		const seen = new Set(), meshes = [];
+		// Hidden pieces as well: they come in later, while the page is being scrolled.
+		v.scene.traverse((o) => {
+			const key = o.material && [].concat(o.material).map((m) => m.uuid).join() + (o.isInstancedMesh ? 'i' : '') + (o.receiveShadow ? 's' : '') + Object.keys(o.geometry.attributes).join();
+			if (key && !seen.has(key)) seen.add(key), meshes.push(o);
+		});
+		for (const o of meshes) {
+			await new Promise((f) => setTimeout(f));
+			await this.pause?.();
+			await this.renderer.compileAsync(o, v.camera, v.scene).catch(() => {});
+		}
+		await this.pause?.();
+		// Then each is drawn once by itself, unseen, so that its shadow and pictures are ready too.
+		const all = [];
+		v.scene.traverse((o) => o.isLight || all.push([o, o.visible, o.frustumCulled, o.layers.mask]));
+		for (const m of meshes) {
+			await new Promise((f) => setTimeout(f));
+			await this.pause?.();
+			for (const [o] of all) (o.visible = true), (o.frustumCulled = false), (o.layers.mask = o === m ? 1 : 0);
+			v.lit = false;
+			this.draw(v);
+			for (const [o, a, b, c] of all) (o.visible = a), (o.frustumCulled = b), (o.layers.mask = c);
+		}
+		await new Promise((f) => setTimeout(f));
+		await this.pause?.();
+		v.lit = false;
 		this.draw(v);
 		v.live = true;
-		// Pieces that may arrive late, each once its own surface is ready.
+		await this.join(v);
+	}
+	/** Pieces that may arrive late, each once its own surface is ready. */
+	async join(v) {
 		for (const o of v.late || []) {
+			await this.pause?.();
 			await this.renderer.compileAsync(o.g, v.camera, v.scene).catch(() => {});
 			v.scene.add(o.g);
 			o.ready = true;

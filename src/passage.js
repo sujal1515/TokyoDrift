@@ -89,7 +89,7 @@ export function passages(sections, arrive, light) {
 	// Shadows are all blur, so they are drawn at a quarter of the size and scaled up.
 	const small = document.createElement('canvas'), q4 = small.getContext('2d'), Q = 0.25;
 	const tone = sections.map(read), grain = g.createPattern(fibres(), 'repeat');
-	let W = 1, H = 1, dpr = 1, now = -1, drawn = '', top = -1;
+	let W = 1, H = 1, dpr = 1, now = -1, drawn = '', top = -1, part = 0;
 	const GONE = 'inset(0 0 100%)';
 
 	/** Cuts a polygon at a line; side 1 keeps what lies past it, -1 what lies before. */
@@ -294,6 +294,8 @@ export function passages(sections, arrive, light) {
 		/** The section being read, and the one being uncovered beneath it (-1 when none is). */
 		get on() { return top; },
 		get next() { return now < 0 ? -1 : now + 1; },
+		/** How far that turn has got, 0 to 1. */
+		get part() { return part; },
 		/** y: scroll position; box(el): where a section sits, { top, h }. True while a page is turning. */
 		update(y, box) {
 			let i = -1, p = 0, t = 0;
@@ -302,6 +304,7 @@ export function passages(sections, arrive, light) {
 				if (q >= 0.9995) t = k;
 				else if (q > 0.0005) (i = k - 1), (p = q);
 			}
+			part = p;
 			if (i !== now || t !== top) {
 				if (i !== now) canvas.style.visibility = i < 0 ? 'hidden' : 'visible';
 				now = i;

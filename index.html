@@ -61,7 +61,7 @@
     <em data-count aria-hidden="true">0/6</em>
   </button>
   <div class="gate">
-    <svg viewBox="0 0 256 66" aria-hidden="true"><path class="roof" d="M3 0Q128 13 253 0L246 11Q128 21 10 11Z"/><path class="posts" d="M26 24.500H230M38 15V66M218 15V66"/></svg>
+    <svg viewBox="0 0 256 66" aria-hidden="true"><path class="roof" d="M3 0Q128 13 253 0L246 11Q128 21 10 11Z"/><path class="posts" pathLength="1" d="M26 24.500H230M38 15V66M218 15V66"/></svg>
     <a class="badge" href="#hero" aria-label="Tokyo Drift, back to top"><svg><use href="#mini"/></svg><b>Tokyo Drift</b></a>
     <a class="status" href="#hours"><i></i><span data-status></span></a>
   </div>
@@ -98,6 +98,7 @@
   <div class="sun" aria-hidden="true"></div>
   <div class="city" aria-hidden="true"></div>
   <div class="word" data-word="hero" aria-hidden="true"></div>
+  <picture class="stand-in" aria-hidden="true"><source media="(max-aspect-ratio: 4/5)" srcset="/stills/hero-tall.webp"><img src="/stills/hero-wide.webp" alt="" fetchpriority="high" draggable="false"></picture>
   <canvas data-view="hero" aria-hidden="true"></canvas>
   <p class="lead wide" data-rise>A Japanese kitchen in the middle of Mangaluru.</p>
   <div class="when"><small>Every day, 11:30 AM to 11:30 PM</small><b data-when></b><span data-when2></span></div>
@@ -232,17 +233,20 @@
   </div>
 </section>
 
-<section id="visit" class="visit tiger">
-  <div class="pad">
-    <div class="ekimei" data-soft><p class="ko" lang="kn">ಅತ್ತಾವರ</p><p class="kana" lang="ja">アッタヴァル</p><h2 class="wide">Attavar</h2>
-      <div class="band"><a href="#hours"><small lang="ja">乾杯</small>Kanpai</a><b aria-hidden="true"><i>TD</i>08</b><a href="#end"><small lang="ja">いただきます</small>Itadakimasu</a></div></div>
-    <address data-soft>Tower-2B, Mall, Nandigudda Road<br>Mangaluru 575002</address>
+<section id="visit" class="visit rice2">
+  <div class="redline" aria-hidden="true"></div>
+  <p class="sign"><b aria-hidden="true"><i>TD</i>08</b><span><strong lang="ja">道案内</strong><em>Michiannai · the way here</em></span></p>
+  <div class="flag" data-cursor="Koko!"><i class="pole"></i><i class="arm"></i><img src="/stills/nobori.webp" loading="lazy" alt="アッタヴァル, Attavar in Japanese letters" lang="ja" width="440" height="1640" draggable="false"></div>
+  <div class="where">
+    <p class="ko" lang="kn">ಅತ್ತಾವರ</p>
+    <h2 class="wide" data-rise>Attavar</h2>
+    <address data-soft>Tower-2B, Mall, <span class="whole">Nandigudda Road</span><br>Mangaluru 575002</address>
     <p class="now"><b data-when></b> <span data-when2></span></p>
     <div class="links" data-soft><a class="pill solid" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=12.8631238,74.8464933&destination_place_id=ChIJ-axp9hJbozsR6neX0H_KaCg" data-cursor="Iko!">Directions <svg class="ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></a><a class="pill line" href="tel:+918088889555" data-cursor="Hello?">080888 89555</a></div>
-    <p class="stars"><b>4.9</b> from 40 Google reviews</p>
+    <p class="stars"><b>4.9</b><span>from 40<br>Google reviews</span></p>
   </div>
-  <figure class="map" data-soft data-map><div class="paper"></div>
-    <figcaption>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></figcaption></figure>
+  <figure class="map" data-map><div class="paper"></div>
+    <figcaption><span class="ways"><a href="#hours"><small lang="ja">乾杯</small>Kanpai</a><a href="#end"><small lang="ja">いただきます</small>Itadakimasu</a></span><span>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></span></figcaption></figure>
 </section>
 
 <section id="end" class="end-s shu">

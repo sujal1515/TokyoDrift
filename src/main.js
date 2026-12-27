@@ -8,7 +8,8 @@ import { hero, build, drinks, rain, KOHI, MATCHA } from './gl/views.js';
 import { drift } from './gl/drift.js';
 import { passages } from './passage.js';
 import * as sound from './audio.js';
-import map from './map.json';
+import { byobu } from './byobu.js';
+import { brush } from './brush.js';
 import { rest } from './book.js';
 import { menu } from './menu.js';
 import { wheel as turntable } from './wheel.js';
@@ -88,16 +89,6 @@ function words(el) {
 	return { el, t: $$('.t', el) };
 }
 
-/* ------------------------------------------------------------------- map */
-function drawMap() {
-	const top = 19, box = `0 ${top} 1000 740`; // keeps the pin in the exact centre
-	const L = (k, ...c) => `<svg class="sheet" data-lag="${k}" viewBox="${box}" preserveAspectRatio="xMidYMid slice">${c.map((n) => `<path class="${n}" d="${map[n] || ''}"/>`).join('')}</svg>`;
-	const tag = (n, x, y, far) => `<span class="tag${far ? ' far' : ''}" style="left:${x / 10}%;top:${((y - top) / 740) * 100}%">${n}</span>`;
-	$('.paper').innerHTML = L(0.32, 'park') + L(0.4, 'bld') + L(0.24, 'minor') + L(0.1, 'mid') + L(0.16, 'rail') + L(0, 'major')
-		+ tag('Wenlock Hospital', 273, 136) + tag('Kushe School', 420, 452) + tag('St Mary’s School', 770, 204, 1) + tag('Chakrapani Temple', 640, 568) + tag('Manipal Dental College', 569, 705, 1)
-		+ `<span class="tag here" style="left:50%;top:49.8%">Koko! Here!<small>Tokyo Drift</small></span><svg class="pin" viewBox="0 0 40 52"><path fill="currentColor" d="M20 0c11 0 20 8.600 20 19.500C40 33 24 43 20 52 16 43 0 33 0 19.500 0 8.600 9 0 20 0z"/><g transform="translate(8.500 7) scale(.43)" color="#fff3dc"><use href="#mini" width="54" height="54"/></g></svg>`;
-}
-
 /* ----------------------------------------------------------------- hours */
 function clock() {
 	const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
@@ -122,7 +113,6 @@ function dial() {
 /* ---------------------------------------------------------------- set up */
 $$('[data-rise]').forEach(rise);
 const inked = $$('[data-words]').map(words);
-drawMap();
 dial();
 skyline($('.city'));
 clock();
@@ -146,22 +136,23 @@ const lenis = finger ? glide() : new Lenis({ lerp: calm ? 1 : 0.085, smoothWheel
 // Laptops with a touch screen: Lenis would make every touch wait for this script, so only the wheel is left to it.
 if (!finger) for (const [n, f] of [['touchstart', 'onTouchStart'], ['touchmove', 'onTouchMove'], ['touchend', 'onTouchEnd']]) removeEventListener(n, lenis.virtualScroll[f]);
 const engine = new Engine();
-/** Resolves once the page has been still for a moment, so heavy preparation never lands in the middle of a turn. */
 let entering = false; // true while the screens slide: nothing else may use the graphics card then
-const quiet = async () => {
-	while (!$('.intro').classList.contains('gone')) await wait(200);
-	while (performance.now() - stirred < 400) await wait(120);
+/** Resolves once the page has been still for a moment, so heavy preparation never lands in the middle of a turn. */
+const quiet = async (still = 400, most = Infinity) => {
+	const t = performance.now();
+	while (!$('.intro').classList.contains('gone')) await wait(120);
+	while (performance.now() - stirred < still && performance.now() - t < most) await wait(60);
 };
-/** Which 3D scene to get ready next: the nearest one ahead. It waits for a pause too, unless you are nearly there. */
-engine.next = async (views) => {
-	while (!$('.intro').classList.contains('gone')) await wait(200);
-	for (;;) {
-		const on = bends ? bends.on : 0, far = (v) => (v.at.k < on ? 20 : 0) + Math.abs(v.at.k - on), v = views.reduce((a, b) => (far(b) < far(a) ? b : a));
-		if (performance.now() - stirred > 400 || !bends || far(v) < 2) return v;
-		await wait(120);
-	}
+engine.pause = () => quiet(220, 6000);
+engine.still = () => quiet(500);
+/** Which 3D scene to get ready next: the nearest one ahead. */
+engine.next = async (scenes) => {
+	await quiet(220, 6000);
+	const on = bends ? bends.on : 0, far = (v) => (v.at.k < on ? 20 : 0) + Math.abs(v.at.k - on);
+	return scenes.reduce((a, b) => (far(b) < far(a) ? b : a));
 };
 const views = Object.fromEntries($$('canvas[data-view]').map((c) => [c.dataset.view, c]));
+const scenes = Object.entries({ hero, build, drinks, rain, drift }).map(([n, make]) => ({ canvas: views[n], make: (kit) => make(kit, S) }));
 /** The tallest the screen gets. A phone's address bar comes and goes while scrolling; nothing here may move with it. */
 const ruler = Object.assign(document.createElement('div'), { className: 'ruler' });
 document.body.append(ruler);
@@ -191,21 +182,42 @@ function measure() {
 	ring = { x: dc.offsetLeft, y: dc.offsetTop, w: dc.clientWidth, h: dc.clientHeight };
 	bends?.resize(root.clientWidth, vh);
 	sections.forEach((s, i) => bends?.hold(i, box[s.id].h));
-	for (const v of engine.views) {
+	for (const v of scenes) {
 		const c = v.canvas, s = c.closest('section'), h = c.offsetHeight;
 		// Half its height of slack either way, for canvases that are centred by a shift.
 		v.at = { k: sections.indexOf(s), box: box[s.id], pinned: !!c.closest('.stage'), top: offTop(c) - box[s.id].top - h / 2, h: h * 2 };
 	}
+	engine.views.forEach((v) => (v.at = scenes.find((s) => s.canvas === v.canvas).at));
 	S.portrait = S.drift.tall;
 	words8.resize(S.portrait);
 	pages.resize();
 	curtain.resize();
-	mapBox = { top: offTop(mapEl), h: mapEl.offsetHeight };
+	town.fit();
+	lines.forEach((l) => l.fit());
 	inked.forEach((w) => ((w.top = offTop(w.el)), (w.h = w.el.offsetHeight)));
 }
-const mapEl = $('.map');
-let mapBox = {};
-const sheets = $$('.sheet').map((el) => ({ el, lag: +el.dataset.lag })), tags = $$('.tag, .pin');
+/* The way here: a folding screen, opened as you arrive */
+const town = byobu($('.paper'), `<a class="spot" target="_blank" rel="noopener" href="${$('.links .solid').href}" data-cursor="Iko!" aria-label="Tokyo Drift is here. Open directions."><i></i><img src="/stills/lantern-ramen.webp" alt="" width="620" height="1140" loading="lazy" draggable="false"><b>Koko! Here!<small>Tokyo Drift</small></b></a>`, calm);
+/* The red borders. Each is broken once along the top: by the gate on the first page, by the section's sign on the others. */
+const lines = $$('.redline').map((el) => {
+	const s = el.closest('section'), sign = $('.sign', s), gate = $('.gate');
+	const gap = () => {
+		if (!sign) return [-1, 1].map((d) => el.offsetWidth / 2 + d * gate.offsetWidth * 0.3457);
+		const a = (sign.offsetParent === el.offsetParent ? 0 : sign.offsetParent.offsetLeft) + sign.offsetLeft - el.offsetLeft;
+		return [a, a + sign.offsetWidth];
+	};
+	return Object.assign(brush(el, gap, calm), { k: sections.indexOf(s) });
+});
+/** A border is drawn while its page is being uncovered, and wiped once the page is gone, so it is drawn afresh every time. */
+function ink() {
+	const on = bends ? bends.on : 0, next = bends ? bends.next : -1, part = bends ? bends.part : 0;
+	for (const l of lines) {
+		if (!bends || (l.k === next && part > 0.5) || (l.k === on && !(next >= 0 && part > 0.6))) l.drawn || l.draw();
+		else if (l.drawn && l.k !== on && l.k !== next) l.clear();
+	}
+	const k = town.k ??= sections.indexOf($('#visit'));
+	if (!town.state && (!bends || (next === k && part > 0.5) || on >= k)) town.open();
+}
 const track = (id) => clamp((scrollY - box[id].top) / Math.max(1, box[id].h - vh));
 
 const seen = new IntersectionObserver((es) => es.forEach((e) => {
@@ -602,7 +614,7 @@ const aside = (() => {
 	};
 	const here = () => sections.reduce((k, s) => (box[s.id].top <= scrollY + vh * 0.5 ? s.id : k), 'hero');
 	const set = (on, to) => {
-		if (on === open || !ready && !root.classList.contains('no-gl')) return;
+		if (on === open || document.body.classList.contains('loading')) return;
 		open = on;
 		clearTimeout(tidy);
 		btn.setAttribute('aria-expanded', on);
@@ -763,19 +775,7 @@ function frame(now) {
 			});
 		}
 	}
-	const k = range(lie('visit') + vh, box.visit.top + vh * 0.06, mapBox.top + mapBox.h * 0.62 + vh * 0.3);
-	if (k !== mapBox.k) {
-		mapBox.k = k;
-		// The streets spread out from the pin; on a phone they fade in, which needs no redrawing of the whole map.
-		for (const s of sheets) {
-			const v = range(k, s.lag, s.lag + 0.6);
-			if (v === s.v) continue;
-			s.v = v;
-			if (finger) (s.el.style.clipPath = 'none'), (s.el.style.opacity = v.toFixed(3));
-			else s.el.style.clipPath = `circle(${(v * 92).toFixed(1)}% at 50% 50%)`;
-		}
-		tags.forEach((t, i) => t.classList.toggle('on', k > (t.matches('.here, .pin') ? 0.35 : 0.6 + i * 0.05)));
-	}
+	if (S.enter) ink();
 	driving(now);
 	if (!ready) return;
 	// Pages lie on top of each other, so being on screen is not enough: it has to be the page you are looking at.
@@ -808,59 +808,57 @@ addEventListener('resize', () => {
 /* --------------------------------------------------------------- opening */
 const intro = $('.intro');
 lenis.stop();
+/** Resolves when what is on the page by now has reached the screen. */
+const painted = () => new Promise((f) => requestAnimationFrame(() => setTimeout(f)));
 (async () => {
-	// The lamp catches and the shadow settles before the screens move.
-	const min = wait(calm ? 0 : 2100);
+	// The lamp catches, then the screens go: nobody is kept outside while the kitchen gets ready. The bowl you walk
+	// up to is a photograph of the live one, which takes its place as soon as it can.
+	const lamp = wait(calm ? 0 : 560);
 	const fonts = Promise.all(['900 100px "Londrina Solid"', '400 40px "Potta One"', '400 20px "LINE Seed JP"', '700 20px "LINE Seed JP"', '400 40px "Reggae One"'].map((f) => document.fonts.load(f, f.includes('Reggae') ? 'Aa麺走餃' : 'TOKYO DRIFTa')));
 	// The giant name is spaced from this one font, so on a slow line it is spaced again the moment the font lands.
 	// Each font file is watched on its own: fonts.load() would also wait for files this word never uses.
-	await Promise.race([fonts, wait(4000)]);
+	await Promise.race([fonts, wait(1200)]);
 	for (const f of document.fonts)
 		if (f.family.includes('Londrina') && f.status !== 'loaded') f.loaded.then(() => ($$('[data-word]').forEach(drawWord), layout()), () => {});
 	$$('[data-word]').forEach(drawWord);
 	$$('[data-warp]').forEach(warp);
 	measure();
-	let built;
-	const noGl = (e) => root.classList.contains('no-gl') || (console.warn('3D is off, showing stills instead:', e.message), root.classList.add('no-gl'));
-	try {
-		built = engine.build([{ canvas: views.hero, make: (k) => hero(k, S) }, { canvas: views.build, make: (k) => build(k, S) }, { canvas: views.drinks, make: (k) => drinks(k, S) }, { canvas: views.rain, make: (k) => rain(k, S) }, { canvas: views.drift, make: (k) => drift(k, S) }], () => {}).then(() => (measure(), (ready = true)));
-		// Never keep anybody standing outside: on a slow phone the screens open anyway and the bowl follows.
-		built.catch(() => {});
-		await Promise.race([built, wait(7000)]);
-	} catch (e) {
-		noGl(e);
-	}
-	built?.catch(noGl);
-	sound.prepare(); // while the screens are still shut: later it would hold up a scroll
-	await min;
-	measure();
-	bends?.prime();
-	requestAnimationFrame(frame);
-	const near = $('#hero');
+	await lamp;
+	await painted();
 	entering = !calm;
-	if (calm) {
-		near.classList.add('near');
-		intro.classList.add('fade');
-	} else {
+	if (!calm) {
 		// Walk on until the doorway is wider and taller than the screen.
 		const d = $('.sho-door').getBoundingClientRect();
 		intro.style.setProperty('--push', (Math.max(innerWidth / (2 * d.width), innerHeight / d.height, 1.2) * 1.16).toFixed(3));
-		intro.classList.add('crack');
-		await wait(360);
-		intro.classList.add('open');
-		near.classList.add('near');
-		await wait(1000);
 	}
-	entering = false;
+	intro.classList.add(calm ? 'fade' : 'open');
+	$('#hero').classList.add('near');
+	const walked = wait(calm ? 400 : 1560);
+	// Everything that comes in behind the screens is set going now, with its delay built in, and runs on the graphics
+	// chip. That leaves the page itself free to set up the sound, which can hold it for a second or more.
 	S.enter = 1;
-	await wait(calm ? 0 : 700);
+	document.body.classList.add('arriving');
 	document.body.classList.remove('loading');
 	// The first screen is all in view, so its words need no scrolling to appear.
 	$$('.hero [data-rise]').forEach((e) => e.classList.add('in'));
-	$$('[data-rise], [data-ink], [data-soft]').forEach((e) => seen.observe(e));
+	$('.gate').classList.add('drawn');
+	lines[0].draw(calm ? 0 : 900);
+	requestAnimationFrame(frame);
 	lenis.start();
-	await wait(calm ? 400 : 700);
+	await painted();
+	await painted();
+	sound.prepare();
+	await walked;
+	document.body.classList.remove('arriving');
 	intro.classList.add('gone');
+	entering = false;
+	$$('[data-rise], [data-ink], [data-soft]').forEach((e) => seen.observe(e));
+	await quiet(200);
+	bends?.prime();
+	const noGl = (e) => (console.warn('3D is off, showing stills instead:', e.message), root.classList.add('no-gl'));
+	await engine.build(scenes, () => measure()).then(() => ((ready = true), $('#hero').classList.add('live')), noGl);
+	await quiet();
+	await town.load();
 	await document.fonts.ready;
 	await quiet();
 	layout();

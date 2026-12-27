@@ -1,6 +1,6 @@
 /**
  * Paints the restaurant entrance shown while the site opens: sliding screens,
- * beam, sill, name board, lantern, paper, and the shadow of the ramen behind it.
+ * beam, sill, name board, paper, and the shadow of the ramen behind it.
  * With `npm run dev` running, open /tools/doors.html and call bakeDoors().
  */
 import * as THREE from 'three';
@@ -67,25 +67,7 @@ void map(vec2 p){
 		beam(max(o,-(o+.055)),.13,.016,0.,33.,1.);
 	}
 }
-vec4 lantern(vec2 p){ // paper over bamboo hoops, lit from inside
-	vec2 q=p-size*.5; float hh=size.y*.36, r=size.x*.46*pow(max(0.,1.-pow(abs(q.y)/(hh*1.28),2.6)),.5);
-	vec4 c=vec4(0);
-	if(abs(q.y)<hh&&abs(q.x)<r){
-		float nx=q.x/r, nz=sqrt(1.-nx*nx), rib=fract(q.y/hh*7.5+nx*nx*.12*sign(q.y)), bulge=sin(rib*3.14159);
-		float inner=exp(-dot(q*vec2(1.5,1.),q*vec2(1.5,1.))*7.);
-		vec3 a=mix(vec3(.17,.006,.003),vec3(.62,.052,.010),nz*.5+inner*.7);
-		a+=vec3(1.,.40,.08)*inner*inner*.55; a*=.62+.42*bulge; a*=.9+.2*fbm(q*vec2(60.,18.));
-		a*=mix(1.,.35,smoothstep(.09,0.,min(rib,1.-rib))); a+=vec3(.25,.12,.08)*pow(max(0.,nz*.7+nx*-.5),8.)*.35;
-		c=vec4(a,smoothstep(0.,.012,r-abs(q.x)));
-	}
-	float cy=abs(q.y)-hh, cr=size.x*.27;
-	if(cy>-.012&&cy<size.y*.055&&abs(q.x)<cr){ float nx=q.x/cr; c=vec4(mix(vec3(.018,.010,.008),vec3(.20,.12,.08),pow(max(0.,sqrt(1.-nx*nx)*.8-nx*.4),6.))+vec3(.5,.09,.01)*exp(-cy*90.)*.35,1.); }
-	if(q.y>hh&&abs(q.x)<.007) c=vec4(.02,.012,.01,1.);
-	if(q.y<-hh-size.y*.05&&q.y>-size.y*.5+.03){ float w=.012+.03*smoothstep(-hh-size.y*.05,-size.y*.5,q.y); if(abs(q.x)<w) c=vec4(vec3(.50,.05,.02)*(.6+.5*noise(vec2(q.x*260.,q.y*8.))),1.); }
-	return c;
-}
 vec4 shade(vec2 p){
-	if(kind>4.5) return lantern(p);
 	map(p);
 	float h=H, sd=Sd, all=All; vec3 g=G;
 	if(all>0.) return vec4(.10,.035,.01, .55*exp(-all/.012)+.22*exp(-all/.05)); // paper darkens where the frame touches it
@@ -253,7 +235,6 @@ const PIECES = {
 	'door-beam': () => piece('door-beam', 1984, 320, 1, { kind: 2 }),
 	'door-sill': () => piece('door-sill', 1600, 200, 1, { kind: 3 }),
 	'door-sign': async () => piece('door-sign', 1200, 288, 1, { kind: 4, tx: await lettering(1200, 288) }),
-	'door-lantern': () => piece('door-lantern', 520, 800, 1.6, { kind: 5 }),
 	washi: () => keep('washi', washi(), 0.7),
 	shadows,
 };
