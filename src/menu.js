@@ -52,12 +52,12 @@ const OPEN = 5, N = SPREADS.length;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = (x) => x * x * (3 - 2 * x), mix = (a, b, t) => a + (b - a) * t;
 const INTRO = 0.1; // the first tenth of the scroll: the book spins in, fanned out, and falls open
 
-export function menu(root, { sound, go }) {
+export function menu(root, { sound, go, light }) {
 	const host = root.querySelector('.leaves'), slip = root.querySelector('.tally'), order = new Map();
 	const $ = (s, r = root) => r.querySelector(s), $$ = (s, r = root) => [...r.querySelectorAll(s)];
 	host.innerHTML = SPREADS.map((_, k) => `<li class="leaf"><div class="face">${SPREADS[(k + N - 1) % N][1]}<i></i></div><div class="face">${SPREADS[k][0]}<i></i></div></li>`).join('');
-	const bk = book(host), faces = $$('.leaf').map((l) => [...l.children]), stand = $('.menu-book');
-	let single = false, at = -1, shown = '';
+	const bk = book(host, light), faces = $$('.leaf').map((l) => [...l.children]), stand = $('.leaves');
+	let posed = '', single = false, at = -1, shown = '';
 	try {
 		for (const [k, v] of JSON.parse(localStorage.getItem('td-list')) || []) if (DISHES[k] && v > 0) order.set(k, Math.min(20, v | 0));
 	} catch { /* private window */ }
@@ -141,9 +141,8 @@ export function menu(root, { sound, go }) {
 			// Lying flat to be read, fanned out while anything turns.
 			const lift = Math.sin(Math.PI * (turn % 1)), flat = a * (1 - lift * (single ? 0.35 : 0.8));
 			bk.turn(turn - (1 - a) * 2.4, flat);
-			stand.style.setProperty('--pan', (pan * a).toFixed(4));
-			stand.style.setProperty('--flat', flat.toFixed(3));
-			stand.style.setProperty('--far', (single ? mix(0.46, 1, a) : mix(0.84, 1, a)).toFixed(4));
+			const pose = `translateX(calc(${(pan * a).toFixed(4)} * var(--w))) scale(${(single ? mix(0.46, 1, a) : mix(0.84, 1, a)).toFixed(4)}) rotateX(${((1 - flat) * -7).toFixed(2)}deg)`;
+			if (pose !== posed) stand.style.transform = posed = pose;
 			const side = single ? (pan > 0 ? 0 : 1) : -1, now = `${a > 0.6 ? k : -1}/${side}`;
 			if (now === shown) return;
 			shown = now;

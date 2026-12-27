@@ -97,8 +97,10 @@ export class Engine {
 		this.took = Math.round(performance.now() - t0);
 		// The opening scene is ready, so let people in. The others finish behind it, one at a time.
 		(async () => {
-			for (const v of this.views) {
-				await this.quiet?.(); // never while somebody is scrolling
+			const rest = [...this.views];
+			while (rest.length) {
+				const v = (await this.next?.(rest)) || rest[0]; // not while somebody is scrolling, if it can be helped
+				rest.splice(rest.indexOf(v), 1);
 				await this.warm(v);
 			}
 			this.all = Math.round(performance.now() - t0);
@@ -127,8 +129,10 @@ export class Engine {
 		for (let i = 0; i < 8; i++) this.draw(v);
 		sync();
 		this.cost = (performance.now() - t) / 8;
-		if (this.cost > 11) {
-			this.dpr = Math.max(0.8, this.dpr * Math.sqrt(11 / this.cost));
+		// A phone has to leave most of each frame free for scrolling.
+		const most = this.mobile ? 7 : 11;
+		if (this.cost > most) {
+			this.dpr = Math.max(0.8, this.dpr * Math.sqrt(most / this.cost));
 			this.resize();
 		}
 	}
@@ -147,7 +151,7 @@ export class Engine {
 		this.renderer.setPixelRatio(1);
 		this.renderer.setSize(Math.round(W * this.dpr), Math.round(H * this.dpr), false);
 		// Resizing wipes a canvas, and a scene at rest would not draw itself again.
-		for (const v of this.views) if (v.on && v.live) this.draw(v);
+		for (const v of this.views) if (v.live) this.draw(v);
 	}
 	draw(v) {
 		const w = v.canvas.width, h = v.canvas.height, r = this.renderer;
@@ -159,8 +163,16 @@ export class Engine {
 		v.ctx.clearRect(0, 0, w, h);
 		v.ctx.drawImage(this.gl, 0, this.gl.height - h, w, h, 0, 0, w, h);
 	}
-	/** Draws whichever views are marked on. */
-	frame(dt) {
+	/** Draws whichever views are marked on. busy: the page is being scrolled, which always comes first. */
+	frame(dt, busy) {
+		if (this.mobile) {
+			// Never faster than 60 a second, and every other frame under a moving finger unless the phone has room to spare.
+			this.owed = (this.owed || 0) + dt;
+			if (this.owed < (busy && !(this.cost < 3) ? 0.03 : 0.0145)) return;
+			dt = Math.min(0.05, this.owed);
+			this.owed = 0;
+		}
+		this.busy = busy;
 		this.t += dt;
 		this.M.time.value = this.t;
 		let any = false;
@@ -174,14 +186,14 @@ export class Engine {
 	}
 	/** Steps resolution down if a machine is genuinely struggling. */
 	govern(dt) {
-		if (dt >= 0.05) return; // a hidden or throttled tab, not a slow GPU
+		if (dt >= 0.05 || (this.mobile && this.busy)) return; // a hidden or throttled tab, not a slow GPU
 		this.acc = (this.acc || 0) + dt;
 		this.n = (this.n || 0) + 1;
 		if (this.acc < 1.6) return;
 		const avg = this.acc / this.n;
 		this.acc = this.n = 0;
-		this.slow = avg > 0.03 ? (this.slow || 0) + 1 : 0;
-		if (this.slow >= 2 && this.dpr > 0.8) {
+		this.slow = avg > (this.mobile ? 0.023 : 0.03) ? (this.slow || 0) + 1 : 0;
+		if (this.slow >= (this.mobile ? 1 : 2) && this.dpr > 0.8) {
 			this.slow = 0;
 			this.dpr = Math.max(0.8, this.dpr * 0.87);
 			this.resize();

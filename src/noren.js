@@ -3,9 +3,10 @@
  * Every cloth is drawn in narrow upright strips. Gathering it packs the same cloth into less width,
  * so the folds get tighter and deeper exactly as they would by hand.
  */
-const TAU = Math.PI * 2, FOLDS = 2.5, STRIPS = 44;
+const TAU = Math.PI * 2, FOLDS = 2.5;
 
-export function noren(canvas) {
+export function noren(canvas, light) {
+	const STRIPS = light ? 28 : 44;
 	const g = canvas.getContext('2d'), kana = [...canvas.dataset.kana];
 	let W = 0, H = 0, dpr = 1, cloth = [], wind = 0, last = 0, clear = false;
 
@@ -35,7 +36,7 @@ export function noren(canvas) {
 		resize() {
 			W = canvas.clientWidth;
 			H = canvas.clientHeight;
-			dpr = Math.min(devicePixelRatio || 1, 1.5);
+			dpr = Math.min(devicePixelRatio || 1, light ? 1.2 : 1.5);
 			canvas.width = Math.round(W * dpr);
 			canvas.height = Math.round(H * dpr);
 			cloth = kana.map((ch) => weave(ch, (W / kana.length) * dpr, H * 0.86 * dpr));

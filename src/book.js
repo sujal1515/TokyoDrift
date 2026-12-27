@@ -10,8 +10,9 @@ const READ = 82; // degrees from the reader's eye line to an open page; 90 would
 /** Pages rest for part of the way and turn during the rest of it. */
 export const rest = (q) => Math.floor(q) + smooth(clamp((q - Math.floor(q) - 0.24) / 0.52));
 
-export function book(root) {
-	const leaves = [...root.querySelectorAll('.leaf')], n = leaves.length;
+/** light: for phones, where repainting every page's gloss on every frame would cost more than the turn itself. */
+export function book(root, light) {
+	const leaves = [...root.querySelectorAll('.leaf')], n = leaves.length, gloss = leaves.map((l) => [...l.querySelectorAll('.face > i')]);
 	let was = '';
 	return {
 		n,
@@ -24,10 +25,17 @@ export function book(root) {
 				const u = ((((i - at - 0.5) % n) + n * 1.5) % n) - n / 2, d = Math.abs(u), k = d / (n / 2);
 				const open = 180 * k ** 0.78, read = d < 0.5 ? READ * d * 2 : READ + (180 - READ) * ((d - 0.5) / (n / 2 - 0.5)) ** 1.5;
 				const phi = open + (read - open) * flat, a = Math.sign(u || 1) * phi - 90;
-				el.style.setProperty('--a', a.toFixed(2));
-				el.style.setProperty('--s', (phi < 66 ? ((66 - phi) / 66) * 0.5 : clamp((phi - 90) / 50) * 0.9).toFixed(3));
+				// Set on the very things that move: a variable on the leaf would be handed down to every dish printed on it.
+				el.style.transform = `rotateY(${a.toFixed(2)}deg)`;
+				// Pages behind the open pair cannot be seen at all once it lies flat.
+				const hid = flat > 0.97 && d > 1.6;
+				if (hid !== el.hid) el.style.visibility = (el.hid = hid) ? 'hidden' : '';
+				if (hid) return;
+				const s = phi < 66 ? ((66 - phi) / 66) * 0.5 : clamp((phi - 90) / 50) * 0.9;
+				const dark = light ? (Math.round(s * 8) / 8).toFixed(3) : s.toFixed(3);
+				if (dark !== el.dark) for (const g of gloss[i]) g.style.setProperty('--s', (el.dark = dark));
 				// Where the lamp catches the gloss: it slides across the page as the page swings.
-				el.style.setProperty('--g', (phi * 1.6 - 60).toFixed(1));
+				if (!light) for (const g of gloss[i]) g.style.setProperty('--g', (phi * 1.6 - 60).toFixed(1));
 			});
 		},
 	};

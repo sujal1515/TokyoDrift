@@ -128,7 +128,7 @@ export function hero(kit, S) {
 			sticks.position.copy(hand);
 			const h = Math.min(dt, 0.02);
 			lift.step(hand, h, t);
-			if (dt > 0.022) lift.step(hand, h, t);
+			if (dt > 0.022 && !mobile) lift.step(hand, h, t);
 			lift.draw();
 
 			const dist = port ? 15.4 : 11.4, cy = port ? 2.55 : 1.62;

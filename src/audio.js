@@ -2,8 +2,14 @@
 let ctx, out, muted = false;
 const cache = new Map();
 
+/** Lets sound out once the visitor has touched something. */
 export function unlock() {
-	if (ctx) return ctx.state === 'suspended' && ctx.resume();
+	prepare();
+	if (ctx?.state === 'suspended') ctx.resume();
+}
+/** Building the reverb takes a phone a good part of a second, so this runs ahead of time, while nothing moves. */
+export function prepare() {
+	if (ctx) return;
 	const AC = window.AudioContext || window.webkitAudioContext;
 	if (!AC) return;
 	ctx = new AC();

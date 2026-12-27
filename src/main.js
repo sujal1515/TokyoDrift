@@ -1,6 +1,7 @@
 import './styles.css';
 import './sections.css';
 import Lenis from 'lenis';
+import { glide } from './glide.js';
 import { Engine } from './gl/engine.js';
 import { skyline, SEALS, seal } from './tokyo.js';
 import { hero, build, drinks, rain, KOHI, MATCHA } from './gl/views.js';
@@ -19,6 +20,7 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const range = (x, a, b) => clamp((x - a) / (b - a));
 const wait = (ms) => new Promise((f) => setTimeout(f, ms));
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const finger = matchMedia('(pointer: coarse)').matches; // a phone or tablet
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
 /** Everything the 3D scenes read. */
@@ -128,45 +130,72 @@ setInterval(clock, 20000);
 /** A page is finished before it is uncovered: nothing on it should still be moving into place. */
 const arrive = (s) => {
 	const edge = box[s.id].top + vh;
-	$$('[data-rise], [data-ink], [data-soft]', s).forEach((e) => offTop(e) < edge && e.classList.add('in'));
+	$$('[data-rise], [data-ink], [data-soft]', s).forEach((e) => offTop(e) < edge && (e.classList.add('in'), seen.unobserve(e)));
 };
-const sections = $$('main > section'), bends = calm ? null : passages(sections, arrive);
+const sections = $$('main > section'), bends = calm ? null : passages(sections, arrive, finger);
 $('.shout').innerHTML = [...'Itadakimasu!'].map((c) => `<span aria-hidden="true">${c}</span>`).join('');
 
 let ready = false;
-const words8 = turntable($('.wheel')), saids = $$('.said li'), HUES = ['sun', 'amber', 'tiger', 'sun', 'amber', 'blaze', 'sun', 'tiger'], curtain = noren($('.noren'));
+const words8 = turntable($('.wheel')), saids = $$('.said li'), HUES = ['sun', 'amber', 'tiger', 'sun', 'amber', 'blaze', 'sun', 'tiger'], curtain = noren($('.noren'), finger);
 // Where the six strings start and end in each photo of the room; printed by tools/bake.js.
 const STRINGS = {
 	wide: [[47.9, 17.72, 48.7, 57.75], [48.16, 17.71, 48.95, 57.73], [48.41, 17.69, 49.2, 57.72], [48.67, 17.68, 49.46, 57.7], [48.92, 17.66, 49.71, 57.69], [49.18, 17.65, 49.97, 57.67]],
 	tall: [[47.21, 30.61, 48.93, 55.11], [47.76, 30.6, 49.49, 55.1], [48.32, 30.59, 50.04, 55.09], [48.88, 30.58, 50.59, 55.08], [49.43, 30.57, 51.14, 55.07], [49.99, 30.56, 51.69, 55.06]],
 };
-const lenis = new Lenis({ lerp: calm ? 1 : 0.085, smoothWheel: !calm, anchors: false });
+const lenis = finger ? glide() : new Lenis({ lerp: calm ? 1 : 0.085, smoothWheel: !calm, anchors: false });
+// Laptops with a touch screen: Lenis would make every touch wait for this script, so only the wheel is left to it.
+if (!finger) for (const [n, f] of [['touchstart', 'onTouchStart'], ['touchmove', 'onTouchMove'], ['touchend', 'onTouchEnd']]) removeEventListener(n, lenis.virtualScroll[f]);
 const engine = new Engine();
 /** Resolves once the page has been still for a moment, so heavy preparation never lands in the middle of a turn. */
 let entering = false; // true while the screens slide: nothing else may use the graphics card then
 const quiet = async () => {
 	while (!$('.intro').classList.contains('gone')) await wait(200);
-	const from = performance.now();
-	while (performance.now() - stirred < 400 && performance.now() - from < 6000) await wait(120);
+	while (performance.now() - stirred < 400) await wait(120);
 };
-engine.quiet = quiet;
+/** Which 3D scene to get ready next: the nearest one ahead. It waits for a pause too, unless you are nearly there. */
+engine.next = async (views) => {
+	while (!$('.intro').classList.contains('gone')) await wait(200);
+	for (;;) {
+		const on = bends ? bends.on : 0, far = (v) => (v.at.k < on ? 20 : 0) + Math.abs(v.at.k - on), v = views.reduce((a, b) => (far(b) < far(a) ? b : a));
+		if (performance.now() - stirred > 400 || !bends || far(v) < 2) return v;
+		await wait(120);
+	}
+};
 const views = Object.fromEntries($$('canvas[data-view]').map((c) => [c.dataset.view, c]));
-let vh = innerHeight, vw = innerWidth, box = {}, ring = { x: 0, y: 0, w: 1, h: 1 };
+/** The tallest the screen gets. A phone's address bar comes and goes while scrolling; nothing here may move with it. */
+const ruler = Object.assign(document.createElement('div'), { className: 'ruler' });
+document.body.append(ruler);
+let vh = ruler.offsetHeight, vw = innerWidth, box = {}, ring = { x: 0, y: 0, w: 1, h: 1 };
 /** Where something sits on the page, ignoring any lean or slide it has at the moment. */
 const offTop = (el) => {
 	let y = 0;
-	for (; el; el = el.offsetParent) y += el.offsetTop;
+	for (; el; el = el.offsetParent) {
+		// Sections are held in place while pages turn, so where they belong comes from measure(), not from where they are.
+		if (box[el.id] && el.tagName === 'SECTION') return y + box[el.id].top;
+		y += el.offsetTop;
+	}
 	return y;
 };
 function measure() {
 	inn.wide = matchMedia('(max-aspect-ratio: 4/5)').matches ? STRINGS.tall : STRINGS.wide;
-	vh = innerHeight;
+	vh = ruler.offsetHeight;
 	vw = innerWidth;
-	sections.forEach((s) => (box[s.id] = { top: offTop(s), h: s.offsetHeight }));
+	let end = $('main').offsetTop;
+	for (const s of sections) {
+		const h = parseFloat(getComputedStyle(s).height);
+		box[s.id] = { top: end, h };
+		end += h;
+	}
 	const dc = views.drift;
 	S.drift.tall = matchMedia('(max-aspect-ratio: 4/5), (max-width: 760px)').matches;
 	ring = { x: dc.offsetLeft, y: dc.offsetTop, w: dc.clientWidth, h: dc.clientHeight };
 	bends?.resize(root.clientWidth, vh);
+	sections.forEach((s, i) => bends?.hold(i, box[s.id].h));
+	for (const v of engine.views) {
+		const c = v.canvas, s = c.closest('section'), h = c.offsetHeight;
+		// Half its height of slack either way, for canvases that are centred by a shift.
+		v.at = { k: sections.indexOf(s), box: box[s.id], pinned: !!c.closest('.stage'), top: offTop(c) - box[s.id].top - h / 2, h: h * 2 };
+	}
 	S.portrait = S.drift.tall;
 	words8.resize(S.portrait);
 	pages.resize();
@@ -201,14 +230,20 @@ addEventListener('pointermove', (e) => {
 	S.my = (e.clientY / vh) * 2 - 1;
 	cur.tx = e.clientX;
 	cur.ty = e.clientY;
-	const h = views.hero.getBoundingClientRect();
-	S.px = ((e.clientX - h.left) / h.width) * 2 - 1;
-	S.py = -((e.clientY - h.top) / h.height) * 2 + 1;
-	S.hover = e.clientY < h.bottom;
-	const r = views.rain.getBoundingClientRect();
-	S.rx = e.clientX - r.left;
-	S.ry = e.clientY - r.top;
-	S.rhover = e.pointerType === 'mouse' && S.ry > 0;
+	const y = scrollY;
+	S.hover = y < vh;
+	if (S.hover) {
+		const h = views.hero.getBoundingClientRect();
+		S.px = ((e.clientX - h.left) / h.width) * 2 - 1;
+		S.py = -((e.clientY - h.top) / h.height) * 2 + 1;
+	}
+	S.rhover = false;
+	if (y > (box.end?.top ?? 1e9) - vh) {
+		const r = views.rain.getBoundingClientRect();
+		S.rx = e.clientX - r.left;
+		S.ry = e.clientY - r.top;
+		S.rhover = e.pointerType === 'mouse' && S.ry > 0;
+	}
 	if (e.pointerType !== 'mouse') return;
 	cursor.style.opacity = 1;
 	point(e.target);
@@ -222,7 +257,9 @@ addEventListener('pointermove', (e) => {
 	}
 }, { passive: true });
 document.documentElement.addEventListener('pointerleave', () => (cursor.style.opacity = 0));
-addEventListener('pointerdown', sound.unlock, { passive: true });
+// Never on a finger landing: that is how every scroll begins, and it must not wait for anything.
+addEventListener('pointerdown', (e) => e.pointerType === 'mouse' && sound.unlock(), { passive: true });
+addEventListener('click', sound.unlock, true);
 addEventListener('keydown', sound.unlock);
 
 for (const el of $$('[data-spin]')) {
@@ -244,17 +281,29 @@ for (const el of $$('[data-spin]')) {
 }
 /** Dragging something that follows the scroll moves the page, so scroll, drag and buttons never disagree. */
 function dragScroll(el, id, travel, along = (d) => -d.x) {
-	let held = null, x = 0, y = 0, goal = 0;
+	let held = null, x = 0, y = 0, goal = 0, on = false;
+	const take = () => {
+		on = true;
+		goal = scrollY;
+		el.setPointerCapture(held);
+		el.classList.add('held');
+	};
 	el.addEventListener('pointerdown', (e) => {
 		if (e.button || e.target.closest('button, a')) return;
 		held = e.pointerId;
 		(x = e.clientX), (y = e.clientY);
-		goal = scrollY;
-		el.setPointerCapture(held);
-		el.classList.add('held');
+		on = false;
+		if (e.pointerType === 'mouse') take();
 	});
 	el.addEventListener('pointermove', (e) => {
 		if (e.pointerId !== held) return;
+		if (!on) {
+			// A finger going up or down is scrolling the page, and that is the browser's job. Only a clear sideways drag is ours.
+			const a = Math.abs(e.clientX - x), b = Math.abs(e.clientY - y);
+			if (a < 9 || a < b * 1.4) return;
+			(x = e.clientX), (y = e.clientY);
+			take();
+		}
 		const d = { x: e.clientX - x, y: e.clientY - y };
 		(x = e.clientX), (y = e.clientY);
 		goal = clamp(goal + along(d) * travel(), box[id].top, box[id].top + box[id].h - vh);
@@ -262,7 +311,7 @@ function dragScroll(el, id, travel, along = (d) => -d.x) {
 	});
 	for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => ((held = null), el.classList.remove('held')));
 }
-const pages = menu($('#menu'), { sound, go: (p) => lenis.scrollTo(box.menu.top + p * (box.menu.h - vh), { duration: calm ? 0 : 1.3, force: true }) });
+const pages = menu($('#menu'), { sound, light: finger, go: (p) => lenis.scrollTo(box.menu.top + p * (box.menu.h - vh), { duration: calm ? 0 : 1.3, force: true }) });
 dragScroll($('.menu-book'), 'menu', () => (box.menu.h - vh) / pages.stops() / ($('.menu-book').clientWidth * 0.5));
 /* One stamp for each thing worth trying, like the stamp books at Tokyo stations. */
 const got = new Set((() => { try { return JSON.parse(localStorage.getItem('td-stamps')) || []; } catch { return []; } })().filter((x) => SEALS.some((d) => d[0] === x)));
@@ -607,17 +656,17 @@ inn.drawn = 0;
 
 /* ------------------------------------------------------------- the frame */
 const steps = $$('.steps li').map((el) => ({ el, at: +el.dataset.at })), sec = $('#build'), glyphs = $$('.glyphs b');
-const named = [$('.n1'), $('.n2')], fish = $('.fish');
-const onView = (r) => r.bottom > 0 && r.top < vh;
+const named = [$('.n1'), $('.n2')], fish = $('.fish .slice');
 const sun = { el: $('.sun') };
-let solid = false, wasY = 0, stirred = 0, rested = 0, glyph = -1, looked = 0;
+let solid = false, wasY = -1, tick = 0, stirred = 0, rested = 0, glyph = -1, looked = 0;
 let then = performance.now();
 function frame(now) {
 	requestAnimationFrame(frame);
 	const dt = Math.min(0.05, (now - then) / 1000);
 	then = now;
 	lenis.raf(now);
-	const y = scrollY, vel = lenis.velocity || 0;
+	const y = scrollY, vel = lenis.velocity || 0, busy = now - stirred < 180;
+	tick++;
 	for (const s of Object.values(S.spin)) {
 		s.w *= Math.exp(-2.2 * dt);
 		s.v += s.w * dt * 0.12;
@@ -625,6 +674,7 @@ function frame(now) {
 	S.p.hero = clamp(y / vh);
 	S.p.build = track('build');
 
+	if (!finger) {
 	cur.x += (cur.tx - cur.x) * (1 - Math.exp(-16 * dt));
 	cur.y += (cur.ty - cur.y) * (1 - Math.exp(-16 * dt));
 	// The page can scroll under a still pointer, so look again now and then.
@@ -635,7 +685,8 @@ function frame(now) {
 		point(document.elementFromPoint(cur.tx, cur.ty));
 	}
 	cursor.style.transform = `translate(${cur.x.toFixed(1)}px,${cur.y.toFixed(1)}px)`;
-	if (!away) fish.style.setProperty('--tilt', `${((y * 0.12) % 360).toFixed(1)}deg`);
+	}
+	if (!away && y !== wasY) fish.style.rotate = `${(y * 0.12).toFixed(1)}deg`;
 	const gx = `${(-S.mx * 10).toFixed(1)}px`;
 	if (y < vh && gx !== sun.gx) sun.el.style.setProperty('--gx', (sun.gx = gx));
 	// The header leaves as you read on and comes back the moment you scroll up.
@@ -679,7 +730,11 @@ function frame(now) {
 		s.el.classList.toggle('now', i === cur2 && P <= 0.6);
 	});
 	const n1 = P > 0.59 && P < 0.69, n2 = P > 0.79;
-	named.forEach((n, i) => ((n.inert = !(i ? n2 : n1)), n.classList.toggle('on', i ? n2 : n1)));
+	named.forEach((n, i) => {
+		const on = i ? n2 : n1;
+		if (n.inert === on) n.inert = !on;
+		n.classList.toggle('on', on);
+	});
 	sec.classList.toggle('two', P > 0.66);
 	const gl = P > 0.7 ? 7 : cur2 + 1;
 	if (gl !== glyph) glyphs.forEach((g, i) => g.classList.toggle('on', i === (glyph = gl)));
@@ -689,7 +744,7 @@ function frame(now) {
 		const q = track('room'), o = range(q, 0.05, 0.42), open = o * o * (3 - 2 * o);
 		if (open !== inn.open) {
 			inn.open = open;
-			inn.el.style.setProperty('--zoom', (1.16 - 0.16 * open).toFixed(4));
+			inn.el.style.scale = (1.16 - 0.16 * open).toFixed(4);
 			inn.el.parentElement.style.setProperty('--in', range(open, 0.55, 1).toFixed(3));
 		}
 		[0.3, 0.38, 0.24].forEach((a, i) => !inn.hand.has(i) && (q > a) !== (inn.lamps[i].getAttribute('aria-pressed') === 'true') && lamp(i, q > a));
@@ -697,7 +752,7 @@ function frame(now) {
 		if (part !== inn.part) inn.talk.forEach((t, i) => ((t.inert = part !== i + 1), t.classList.toggle('on', part === i + 1))), (inn.part = part);
 		inn.rules.forEach((l, i) => l.classList.toggle('on', q > 0.72 + i * 0.07));
 		// The curtain holds still while its page is being turned.
-		if (!turning || now - inn.drawn > 90) curtain.draw(open, now / 1000, S.mx), (inn.drawn = now);
+		if ((!turning || now - inn.drawn > 90) && !(finger && tick % 2)) curtain.draw(open, now / 1000, S.mx), (inn.drawn = now);
 		if (inn.live) {
 			inn.live = false;
 			inn.paths.forEach((el, i) => {
@@ -711,15 +766,29 @@ function frame(now) {
 	const k = range(lie('visit') + vh, box.visit.top + vh * 0.06, mapBox.top + mapBox.h * 0.62 + vh * 0.3);
 	if (k !== mapBox.k) {
 		mapBox.k = k;
-		sheets.forEach((s) => s.el.style.setProperty('--k', range(k, s.lag, s.lag + 0.6).toFixed(3)));
+		// The streets spread out from the pin; on a phone they fade in, which needs no redrawing of the whole map.
+		for (const s of sheets) {
+			const v = range(k, s.lag, s.lag + 0.6);
+			if (v === s.v) continue;
+			s.v = v;
+			if (finger) (s.el.style.clipPath = 'none'), (s.el.style.opacity = v.toFixed(3));
+			else s.el.style.clipPath = `circle(${(v * 92).toFixed(1)}% at 50% 50%)`;
+		}
 		tags.forEach((t, i) => t.classList.toggle('on', k > (t.matches('.here, .pin') ? 0.35 : 0.6 + i * 0.05)));
 	}
 	driving(now);
 	if (!ready) return;
-	for (const v of engine.views) v.on = onView(v.canvas.getBoundingClientRect());
-	S.raining ||= views.rain.getBoundingClientRect().top < vh * 0.62;
+	// Pages lie on top of each other, so being on screen is not enough: it has to be the page you are looking at.
+	for (const v of engine.views) {
+		const b = v.at;
+		if (!b) continue;
+		// Worked out rather than measured: asking the browser would make it lay the page out again on every frame.
+		const from = bends && b.k === bends.next ? 0 : bends && b.k < sections.length - 1 ? Math.max(vh - b.box.h, b.box.top - y) : b.box.top - y;
+		v.on = (!bends || b.k === bends.on || b.k === bends.next) && (b.pinned ? from < vh && from + b.box.h > 0 : from + b.top < vh && from + b.top + b.h > 0);
+	}
+	S.raining ||= y > box.end.top - vh * 0.62;
 	// The page in your hand is print: its 3D holds still while it turns, which keeps the turn smooth.
-	if (!(turning && now - stirred < 180) && !aside.open && !entering) engine.frame(dt);
+	if (!(turning && busy) && !aside.open && !entering) engine.frame(dt, busy);
 }
 
 function layout() {
@@ -729,8 +798,8 @@ function layout() {
 let rt, lw = innerWidth;
 addEventListener('resize', () => {
 	clearTimeout(rt);
-	// Phone toolbars change only the height; ignore those while scrolling.
-	if (engine.mobile && innerWidth === lw) return;
+	// A phone's address bar changes only the height, and nothing on the page depends on that.
+	if (finger && innerWidth === lw) return;
 	lw = innerWidth;
 	if (aside.open) root.classList.remove('aside', 'open'), $('.shut').click();
 	rt = setTimeout(layout, 120);
@@ -754,7 +823,7 @@ lenis.stop();
 	let built;
 	const noGl = (e) => root.classList.contains('no-gl') || (console.warn('3D is off, showing stills instead:', e.message), root.classList.add('no-gl'));
 	try {
-		built = engine.build([{ canvas: views.hero, make: (k) => hero(k, S) }, { canvas: views.build, make: (k) => build(k, S) }, { canvas: views.drinks, make: (k) => drinks(k, S) }, { canvas: views.rain, make: (k) => rain(k, S) }, { canvas: views.drift, make: (k) => drift(k, S) }], () => {}).then(() => (ready = true));
+		built = engine.build([{ canvas: views.hero, make: (k) => hero(k, S) }, { canvas: views.build, make: (k) => build(k, S) }, { canvas: views.drinks, make: (k) => drinks(k, S) }, { canvas: views.rain, make: (k) => rain(k, S) }, { canvas: views.drift, make: (k) => drift(k, S) }], () => {}).then(() => (measure(), (ready = true)));
 		// Never keep anybody standing outside: on a slow phone the screens open anyway and the bowl follows.
 		built.catch(() => {});
 		await Promise.race([built, wait(7000)]);
@@ -762,6 +831,7 @@ lenis.stop();
 		noGl(e);
 	}
 	built?.catch(noGl);
+	sound.prepare(); // while the screens are still shut: later it would hold up a scroll
 	await min;
 	measure();
 	bends?.prime();
@@ -791,7 +861,9 @@ lenis.stop();
 	lenis.start();
 	await wait(calm ? 400 : 700);
 	intro.classList.add('gone');
-	document.fonts.ready.then(layout);
+	await document.fonts.ready;
+	await quiet();
+	layout();
 	// Have every photo decoded before its page is uncovered.
 	for (const i of $$('main img')) await quiet(), (i.loading = 'eager'), await i.decode().catch(() => {});
 })();

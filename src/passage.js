@@ -2,7 +2,9 @@
  * The way from one section to the next: the page you are on peels off from a
  * bottom corner and the next one is already lying underneath.
  *
- * Both sections hold still while the scroll turns the page. The sheet is bent
+ * Both sections hold still while the scroll turns the page. The browser does that holding by itself, with sticky
+ * positions (see lay() below), so a finger never has to wait for this script and nothing can shake: all that is
+ * drawn here is the curl on top. The sheet is bent
  * round a cylinder that rolls up the screen, so every outline, highlight and
  * shadow below is worked out from that one shape rather than drawn by eye:
  *   d  how far a point of the page lies past the line where it leaves the table
@@ -39,8 +41,47 @@ function fibres() {
 	return c;
 }
 
-/** arrive(section) runs as a page starts to be uncovered. */
-export function passages(sections, arrive) {
+/**
+ * Lays the sections in a pile. Each one gets a screen's worth of spare room before it, where it waits underneath the
+ * page above, and one after it, where it is held while it is peeled off:
+ *   .leaf-in   as tall as both plus the section; overlaps its neighbours by the same amount
+ *     .leaf-on   sticks to the top through the first spare screen
+ *       section    sticks by its foot through the second
+ * The page keeps exactly the length it would have had as plain sections one after another.
+ *
+ * On phones the section comes in two more boxes. Cutting a shape out of a page on every frame makes the browser sort
+ * all its layers again, which a phone cannot do in time. So the outer box is a huge straight-edged window that is
+ * turned until its edge lies along the fold, and the inner one turns the section back upright. Both are plain
+ * moves, which the graphics chip does on its own.
+ */
+function lay(sections, light) {
+	const wins = [], room = () => Object.assign(document.createElement('div'), { className: 'leaf-room' }), last = sections.length - 1;
+	sections.forEach((s, i) => {
+		const outer = document.createElement('div'), inner = document.createElement('div');
+		outer.className = 'leaf-in';
+		inner.className = 'leaf-on';
+		outer.style.zIndex = sections.length - i;
+		s.before(outer);
+		if (light && i < last) {
+			const win = document.createElement('div'), up = document.createElement('div');
+			win.className = 'leaf-win';
+			up.className = 'leaf-up';
+			up.append(s);
+			win.append(up);
+			inner.append(win);
+			wins[i] = { win, up };
+		} else inner.append(s);
+		if (i < last) inner.append(room());
+		outer.append(inner);
+		if (i) outer.append(room());
+	});
+	document.documentElement.classList.add('pile');
+	return wins;
+}
+
+/** arrive(section) runs as a page starts to be uncovered. light: draw for a phone. */
+export function passages(sections, arrive, light) {
+	const wins = lay(sections, light), tall = [];
 	const canvas = document.createElement('canvas'), g = canvas.getContext('2d');
 	canvas.className = 'peel';
 	canvas.setAttribute('aria-hidden', 'true');
@@ -48,7 +89,8 @@ export function passages(sections, arrive) {
 	// Shadows are all blur, so they are drawn at a quarter of the size and scaled up.
 	const small = document.createElement('canvas'), q4 = small.getContext('2d'), Q = 0.25;
 	const tone = sections.map(read), grain = g.createPattern(fibres(), 'repeat');
-	let W = 1, H = 1, dpr = 1, now = -1;
+	let W = 1, H = 1, dpr = 1, now = -1, drawn = '', top = -1;
+	const GONE = 'inset(0 0 100%)';
 
 	/** Cuts a polygon at a line; side 1 keeps what lies past it, -1 what lies before. */
 	const cut = (poly, at, side) => {
@@ -64,8 +106,15 @@ export function passages(sections, arrive) {
 		return out;
 	};
 
-	function turn(i, p, top, h) {
-		const flip = i % 2 === 1, from = sections[i], to = sections[i + 1];
+	/** Lays the edge of a page's window through (x, y) on the screen, hiding everything on the side (nx, ny) points to. */
+	const edge = (i, x, y, nx, ny) => {
+		const { win, up } = wins[i], M = W + H, dx = (x - W / 2).toFixed(2), dy = (y - H - M).toFixed(2), a = Math.atan2(-nx, ny).toFixed(5);
+		win.style.transform = `translate(${dx}px,${dy}px) rotate(${a}rad)`;
+		up.style.transform = `rotate(${-a}rad) translate(${-dx}px,${-dy}px)`;
+	};
+
+	function turn(i, p, h) {
+		const flip = i % 2 === 1, from = sections[i];
 		// The corner goes first and the rest of the edge catches up.
 		const lean = 0.44 - 0.3 * smooth(clamp(p * 1.25)), nx = Math.sin(lean), ny = Math.cos(lean);
 		const r = Math.min(H, W * 1.25) * (0.03 + 0.1 * smooth(clamp(p * 2.4)));
@@ -84,10 +133,10 @@ export function passages(sections, arrive) {
 		const at = (x, y) => ({ x, y, d: x * nx + y * ny - T });
 		const page = [at(0, 0), at(W, 0), at(W, H), at(0, H)];
 		/** Outline of a stretch of the page, with extra points wherever it bends. */
-		const outline = (poly) => {
+		const outline = (poly, fine) => {
 			const pts = [];
 			poly.forEach((a, j) => {
-				const b = poly[(j + 1) % poly.length], bends = Math.max(a.d, b.d) > 0 && Math.min(a.d, b.d) < end && Math.abs(a.d - b.d) > 1, n = bends ? 26 : 1;
+				const b = poly[(j + 1) % poly.length], bends = Math.max(a.d, b.d) > 0 && Math.min(a.d, b.d) < end && Math.abs(a.d - b.d) > 1, n = bends ? fine : 1;
 				for (let k = 0; k < n; k++) {
 					const t = k / n;
 					pts.push(place({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, d: a.d + (b.d - a.d) * t }));
@@ -95,11 +144,12 @@ export function passages(sections, arrive) {
 			});
 			return pts;
 		};
-		const half = (Math.PI / 2) * r, front = outline(cut(page, half, -1)), back = outline(cut(page, half, 1));
+		const half = (Math.PI / 2) * r, front = outline(cut(page, half, -1), 9), back = outline(cut(page, half, 1), light ? 16 : 26);
 
-		from.style.transform = `translate3d(0,${(p * H).toFixed(2)}px,0)`;
-		from.style.clipPath = front.length > 2 ? `polygon(${front.map(([x, y]) => `${x.toFixed(1)}px ${(y + h - H).toFixed(1)}px`).join()})` : 'inset(100%)';
-		to.style.transform = `translate3d(0,${(-(1 - p) * H).toFixed(2)}px,0)`;
+		if (light) {
+			const mx = W / 2, my = (T - mx * nx) / ny;
+			edge(i, ...place({ x: mx + nx * half, y: my + ny * half, d: half }), flip ? -nx : nx, ny);
+		} else from.style.clipPath = front.length > 2 ? `polygon(${front.map(([x, y]) => `${x.toFixed(1)}px ${(y + h - H).toFixed(1)}px`).join()})` : 'inset(100%)';
 
 		const path = (pts) => {
 			g.beginPath();
@@ -128,7 +178,7 @@ export function passages(sections, arrive) {
 		/** Lays down only the shadows of some outlines: the shapes themselves are drawn out of sight, far to the left. */
 		const cast = (shapes, layers) => {
 			const away = 4 * W;
-			q4.clearRect(0, 0, W, H);
+			q4.clearRect(0, 0, W + 8, H + 8);
 			q4.fillStyle = '#000';
 			for (const [alpha, blur, off] of layers) {
 				q4.shadowColor = rgb(SHADE, alpha * soft);
@@ -203,20 +253,26 @@ export function passages(sections, arrive) {
 			g.stroke();
 		}
 	}
-	const rest = (i) => {
-		for (const s of [sections[i], sections[i + 1]]) s.style.transform = s.style.clipPath = '', s.classList.remove('leaving', 'under');
-	};
+	/** Pages already turned are cut away to nothing; everything from `k` on lies whole. */
+	const rest = (k) => sections.forEach((s, j) => {
+		const v = j < k ? GONE : '';
+		if (!light) s.style.clipPath !== v && (s.style.clipPath = v);
+		else if (wins[j]) j < k ? edge(j, W / 2, H - tall[j] - 9, 0, 1) : (wins[j].win.style.transform = wins[j].up.style.transform = 'none');
+		s.classList.toggle('past', j < k);
+	});
 
 	return {
 		/** Draws one turn unseen, so the first real one has nothing left to prepare. */
 		prime() {
-			turn(0, 0.35, 0, H);
+			turn(0, 0.35, H);
 			rest(0);
 		},
 		resize(w, h) {
 			W = w;
 			H = h;
-			dpr = Math.min(devicePixelRatio || 1, 1.5);
+			dpr = Math.min(devicePixelRatio || 1, light ? 1.2 : 1.5);
+			drawn = '';
+			top = -1;
 			canvas.width = Math.round(w * dpr);
 			canvas.height = Math.round(h * dpr);
 			small.width = Math.ceil(w * Q);
@@ -225,20 +281,36 @@ export function passages(sections, arrive) {
 			canvas.style.width = `${w}px`;
 			canvas.style.height = `${h}px`;
 		},
+		/** Where each page is held while it turns: by its foot. */
+		hold(i, h) {
+			const w = wins[i], M = W + H;
+			tall[i] = h;
+			if (!w) return void (sections[i].style.top = `${H - h}px`);
+			w.win.style.top = `${H - h - M}px`;
+			w.win.style.margin = `${-M}px`;
+			w.win.style.padding = `${M}px`;
+			w.up.style.transformOrigin = `50% calc(100% + ${M}px)`;
+		},
+		/** The section being read, and the one being uncovered beneath it (-1 when none is). */
+		get on() { return top; },
+		get next() { return now < 0 ? -1 : now + 1; },
 		/** y: scroll position; box(el): where a section sits, { top, h }. True while a page is turning. */
 		update(y, box) {
-			let i = -1, p = 0;
+			let i = -1, p = 0, t = 0;
 			for (let k = 1; k < sections.length; k++) {
 				const q = (y + H - box(sections[k]).top) / H;
-				if (q > 0.0005 && q < 0.9995) (i = k - 1), (p = q);
+				if (q >= 0.9995) t = k;
+				else if (q > 0.0005) (i = k - 1), (p = q);
 			}
-			if (i !== now) {
-				if (now >= 0) rest(now);
+			if (i !== now || t !== top) {
+				if (i !== now) canvas.style.visibility = i < 0 ? 'hidden' : 'visible';
 				now = i;
-				canvas.style.visibility = i < 0 ? 'hidden' : 'visible';
-				if (i >= 0) sections[i].classList.add('leaving'), sections[i + 1].classList.add('under'), arrive(sections[i + 1]);
+				top = t;
+				rest(t);
+				if (i >= 0) arrive(sections[i + 1]);
 			}
-			if (i >= 0) turn(i, p, 0, box(sections[i]).h);
+			// Nothing is redrawn while the finger rests.
+			if (i >= 0 && drawn !== (drawn = `${i}/${p.toFixed(4)}`)) turn(i, p, box(sections[i]).h);
 			return i >= 0;
 		},
 	};

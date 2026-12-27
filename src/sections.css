@@ -1,13 +1,13 @@
 /* ------------------------------------------------- 01 Tokyo: the hero */
 /* The border: one thin red line on the paper, drawn only here and round the menu */
-.redline { position: absolute; inset: var(--bar) var(--edge) var(--edge); border: 3px solid var(--line); pointer-events: none; }
+.redline { position: absolute; inset: var(--bar) var(--edge) calc(var(--edge) + var(--tb)); border: 3px solid var(--line); pointer-events: none; }
 .hero .redline { border-top: 0; }
 .hero .redline::before, .hero .redline::after { content: ''; position: absolute; top: 0; height: 3px; left: -3px; right: calc(50% + var(--gate) * 0.3457); background: var(--line); }
 .hero .redline::after { left: calc(50% + var(--gate) * 0.3457); right: -3px; }
-.scene { --in: calc(var(--edge) + 3px + clamp(6px, 0.7vw, 12px)); position: absolute; inset: calc(var(--bar) + 3px + clamp(6px, 0.7vw, 12px)) var(--in) var(--in); overflow: clip; background: var(--shu); color: var(--rice); --cut: var(--shu); }
-.hero { height: 100svh; min-height: 34rem; overflow: clip; touch-action: pan-y; }
-.hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.sun { position: absolute; left: 50%; top: 45%; width: min(74svh, 56vw); aspect-ratio: 1; border-radius: 50%; background: var(--blaze); translate: calc(-50% + var(--gx, 0px)) -50%; }
+.scene { --in: calc(var(--edge) + 3px + clamp(6px, 0.7vw, 12px)); position: absolute; inset: calc(var(--bar) + 3px + clamp(6px, 0.7vw, 12px)) var(--in) calc(var(--in) + var(--tb)); overflow: clip; background: var(--shu); color: var(--rice); --cut: var(--shu); }
+.hero { height: var(--full); min-height: 34rem; overflow: clip; touch-action: pan-y; }
+.hero canvas { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - var(--tb)); pointer-events: none; }
+.sun { position: absolute; left: 50%; top: 45%; width: min(calc(var(--sv) * 74), 56vw); aspect-ratio: 1; border-radius: 50%; background: var(--blaze); translate: calc(-50% + var(--gx, 0px)) -50%; }
 .city { position: absolute; left: 50%; bottom: 0; width: max(100%, 66rem); translate: -50% 0; }
 .city svg { width: 100%; height: auto; }
 .fuji { fill: var(--tiger); }
@@ -51,11 +51,11 @@
 .plate img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 
 /* ------------------------------------------------------- 03 one bowl */
-.track { height: calc(var(--len) * 1svh); }
-.stage { position: sticky; top: 0; height: 100svh; min-height: 30rem; overflow: clip; touch-action: pan-y; }
-.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.glyphs b { position: absolute; left: 61%; top: 43%; translate: -50% -50%; font: 400 min(74svh, 50vw)/1 var(--script); color: var(--amber-2); white-space: nowrap; opacity: 0; scale: 0.92; transition: opacity 0.5s, scale 0.9s var(--out); }
-.glyphs b:nth-child(6) { font-size: min(46svh, 32vw); }
+.track { height: calc(var(--len) / 100 * var(--full)); }
+.stage { position: sticky; top: 0; height: var(--full); min-height: 30rem; overflow: clip; touch-action: pan-y; }
+.stage canvas { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - var(--tb)); pointer-events: none; }
+.glyphs b { position: absolute; left: 61%; top: 43%; translate: -50% -50%; font: 400 min(calc(var(--sv) * 74), 50vw)/1 var(--script); color: var(--amber-2); white-space: nowrap; opacity: 0; scale: 0.92; transition: opacity 0.5s, scale 0.9s var(--out); }
+.glyphs b:nth-child(6) { font-size: min(calc(var(--sv) * 46), 32vw); }
 .glyphs b.on { opacity: 1; scale: 1; }
 .how { position: absolute; left: var(--pad); top: clamp(2rem, 6vh, 4rem); width: min(40vw, 36rem); pointer-events: none; transition: opacity 0.35s, translate 0.6s var(--out); }
 .steps { margin-top: clamp(1rem, 3vh, 2rem); counter-reset: s; }
@@ -73,7 +73,7 @@
 .named { position: absolute; opacity: 0; translate: 0 1.6rem; pointer-events: none; visibility: hidden; transition: opacity 0.35s, translate 0.7s var(--out), visibility 0s 0.35s; }
 .named.on { opacity: 1; translate: 0; visibility: visible; transition-delay: 0s; }
 .named.on :is(.opts, .keys) { pointer-events: auto; }
-.n1 { right: var(--pad); bottom: 2.2rem; width: clamp(15.5rem, 19vw, 19rem); }
+.n1 { right: var(--pad); bottom: calc(2.2rem + var(--tb)); width: clamp(15.5rem, 19vw, 19rem); }
 .n2 { left: var(--pad); top: 50%; margin-top: -9rem; }
 .n2 p:not(.same) { font-size: 1.12rem; font-weight: 700; margin: 0.6rem 0 1.1rem; }
 .same { font: 800 0.85rem/1.3 var(--body); text-transform: uppercase; }
@@ -98,7 +98,7 @@
 
 /* -------------------------------------------------- 04 the menu book */
 .dark-red { background: #24090a; color: var(--rice); --cut: #24090a; }
-#menu .stage { --lip: 2.55rem; --w: min(29.5vw, 56vh); --hh: calc(var(--w) * 1.4); display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) calc(var(--w) * 2 + 2vw); gap: 1.2rem 2vw; padding: calc(var(--lip) + 2.6rem) calc(var(--edge) + 1.6vw) calc(var(--edge) + 1.6rem) var(--pad); }
+#menu .stage { --lip: 2.55rem; --w: min(29.5vw, 56vh); --hh: calc(var(--w) * 1.4); display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) calc(var(--w) * 2 + 2vw); gap: 1.2rem 2vw; padding: calc(var(--lip) + 2.6rem) calc(var(--edge) + 1.6vw) calc(var(--edge) + 1.6rem + var(--tb)) var(--pad); }
 #menu .redline { top: var(--lip); z-index: 3; }
 .head { position: absolute; left: var(--pad); top: 0.95rem; z-index: 4; }
 /* The section's sign sits in the line, as the gate does at the top */
@@ -114,8 +114,8 @@
 #menu :focus-visible { outline-color: var(--sun); }
 
 .menu-book { cursor: grab; touch-action: pan-y; grid-area: 1 / 2 / 3; position: relative; perspective: calc(var(--w) * 6); perspective-origin: 50% 40%; user-select: none; -webkit-user-select: none; }
-.leaves { position: absolute; left: 50%; top: 50%; height: var(--hh); width: 0; margin: calc(var(--hh) / -2) 0 0; padding: 0; list-style: none; transform-style: preserve-3d; transform: translateX(calc(var(--pan, 0) * var(--w))) scale(var(--far, 1)) rotateX(calc((1 - var(--flat, 1)) * -7deg)); }
-.leaf { pointer-events: none; position: absolute; left: 0; top: 0; width: var(--w); height: 100%; transform-origin: 0 50%; transform-style: preserve-3d; transform: rotateY(calc(var(--a, 0) * 1deg)); }
+.leaves { position: absolute; left: 50%; top: 50%; height: var(--hh); width: 0; margin: calc(var(--hh) / -2) 0 0; padding: 0; list-style: none; transform-style: preserve-3d; will-change: transform; }
+.leaf { pointer-events: none; position: absolute; left: 0; top: 0; width: var(--w); height: 100%; transform-origin: 0 50%; transform-style: preserve-3d; will-change: transform; }
 .face { pointer-events: auto; position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 0 calc(var(--w) * 0.012) calc(var(--w) * 0.012) 0; background: #8d160e; color: #fff6e6; }
 .face + .face { transform: rotateY(180deg); border-radius: calc(var(--w) * 0.012) 0 0 calc(var(--w) * 0.012); }
 /* Light on a glossy page: the fold is darkest, a soft shine slides over it as it swings, and it dims as it turns away */
@@ -224,7 +224,7 @@
 .acts button.pill:hover { box-shadow: inset 0 0 0 2px var(--rice); }
 
 /* ----------------------------------------------------- 05 the drift */
-.drift { height: 100svh; min-height: 38rem; }
+.drift { height: var(--full); min-height: 38rem; }
 .drift canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .steer { position: absolute; left: 0; top: 0; width: 10rem; height: 10rem; margin: -5rem; border-radius: 50%; cursor: grab; touch-action: none; }
 .steer:active { cursor: grabbing; }
@@ -260,10 +260,11 @@
 @property --l2 { syntax: '<number>'; inherits: true; initial-value: 0; }
 .dark { background: #3a150c; color: var(--rice); --cut: #3a150c; }
 .omise { background: #170806; }
-.inn { --ar: 1.7778; position: absolute; left: 50%; top: 50%; width: max(100%, calc(100svh * var(--ar))); aspect-ratio: var(--ar); translate: -50% -50%; scale: var(--zoom, 1); touch-action: pan-y;
+.inn { --ar: 1.7778; position: absolute; left: 50%; top: 50%; width: max(100%, calc(var(--full) * var(--ar))); aspect-ratio: var(--ar); translate: -50% -50%; scale: 1; touch-action: pan-y;
 	--x0: 12%; --y0: 8.5%; --x1: 75%; --y1: 20.5%; --x2: 29.3%; --y2: 21%; --bx: 78%; --by: 86%; transition: --l0 0.9s var(--out), --l1 0.9s var(--out), --l2 0.9s var(--out); }
 .inn img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.dimmed { filter: brightness(0.3) saturate(0.85); }
+.inn { will-change: transform; background: #000; }
+.dimmed { opacity: 0.3; } /* the unlit room; a filter here would be worked out again on every frame */
 .lamplit { position: absolute; inset: 0;
 	--m: radial-gradient(ellipse calc(var(--l0) * 38%) calc(var(--l0) * 92%) at var(--x0) var(--y0), #000 30%, transparent), radial-gradient(ellipse calc(var(--l1) * 44%) calc(var(--l1) * 98%) at var(--x1) var(--y1), #000 34%, transparent), radial-gradient(ellipse calc(var(--l2) * 40%) calc(var(--l2) * 92%) at var(--x2) var(--y2), #000 34%, transparent), radial-gradient(ellipse 30% 34% at var(--bx) var(--by), #000 45%, transparent);
 	-webkit-mask-image: var(--m); mask-image: var(--m); }
@@ -274,10 +275,10 @@
 .lamp[data-lamp='1'] { left: var(--x1); top: var(--y1); }
 .lamp[data-lamp='2'] { left: var(--x2); top: var(--y2); }
 .lamp:focus-visible, .try button:focus-visible { outline-color: var(--sun); }
-.steam-r { position: absolute; left: var(--bx); top: calc(var(--by) - 10%); width: 9%; height: 30%; translate: -50% -100%; background: radial-gradient(closest-side at 50% 72%, rgb(255 176 120 / 0.2), transparent), radial-gradient(closest-side at 38% 34%, rgb(255 176 120 / 0.1), transparent); filter: blur(16px); animation: waft 6s ease-in-out infinite; pointer-events: none; }
+.steam-r { position: absolute; left: var(--bx); top: calc(var(--by) - 10%); width: 9%; height: 30%; translate: -50% -100%; background: radial-gradient(closest-side at 50% 72%, rgb(255 176 120 / 0.2), transparent), radial-gradient(closest-side at 38% 34%, rgb(255 176 120 / 0.1), transparent); animation: waft 6s ease-in-out infinite; pointer-events: none; }
 @keyframes waft { 0%, 100% { transform: translateX(-9%) scale(0.86, 0.9); opacity: 0.6; } 50% { transform: translateX(9%) scale(1.06, 1.12); opacity: 1; } }
-.shade { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 52% 74% at 0 100%, rgb(23 8 6 / 0.94) 30%, rgb(23 8 6 / 0.6) 62%, transparent); opacity: var(--in, 0); }
-.talk { position: absolute; left: var(--pad); bottom: clamp(2.4rem, 8vh, 5.4rem); width: min(33vw, 34rem); opacity: 0; translate: 0 1.6rem; transition: opacity 0.6s, translate 0.9s var(--out); }
+.shade { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 52% 74% at 0 100%, rgb(23 8 6 / 0.94) 30%, rgb(23 8 6 / 0.6) 62%, transparent); opacity: var(--in, 0); will-change: opacity; }
+.talk { position: absolute; left: var(--pad); bottom: calc(clamp(2.4rem, 8vh, 5.4rem) + var(--tb)); width: min(33vw, 34rem); opacity: 0; translate: 0 1.6rem; transition: opacity 0.6s, translate 0.9s var(--out); }
 .talk.on { opacity: 1; translate: 0 0; }
 .talk .sign { color: var(--rice); }
 .talk h2 { font-size: clamp(1.8rem, min(3.2vw, 6.4vh), 3.9rem); }
@@ -291,11 +292,11 @@
 .talk li.on { opacity: 1; }
 .beat { position: absolute; font: 900 1.8rem var(--body); color: var(--sun); pointer-events: none; animation: pop 0.9s forwards; }
 @keyframes pop { to { translate: var(--nx) -6rem; opacity: 0; rotate: 30deg; } }
-.noren { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.stage .noren { height: 100%; pointer-events: none; }
 
 /* ------------------------------------------------------- 07 kanpai */
-.hours { min-height: max(100svh, 45rem); padding: clamp(3.4rem, 6vw, 5.4rem) 0 clamp(6rem, 8vw, 8rem); overflow-x: clip; touch-action: pan-y; }
-.hours canvas { position: absolute; left: 0; top: 50%; width: 100%; height: 100svh; translate: 0 -50%; pointer-events: none; }
+.hours { min-height: max(var(--full), 45rem); padding: clamp(3.4rem, 6vw, 5.4rem) 0 clamp(6rem, 8vw, 8rem); overflow-x: clip; touch-action: pan-y; }
+.hours canvas { position: absolute; left: 0; top: 50%; width: 100%; height: calc(var(--sv) * 100); translate: 0 -50%; pointer-events: none; }
 .disc { position: absolute; left: 77%; top: 50%; translate: -50% -50%; width: min(38vw, 76vh); aspect-ratio: 1; border-radius: 50%; background: var(--shu); }
 .dial { position: absolute; inset: -9%; width: 118%; height: 118%; overflow: visible; }
 .dial line { stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; }
@@ -311,7 +312,7 @@
 .pour p { font-weight: 900; margin: 0.9rem 0 0.5rem; }
 
 /* ------------------------------------------------------ 08 Attavar */
-.visit { min-height: 100svh; display: grid; grid-template-columns: 1fr 1.02fr; align-items: center; gap: clamp(2rem, 4vw, 5rem); padding: clamp(5rem, 8vw, 8rem) var(--pad) clamp(6rem, 9vw, 9rem); }
+.visit { min-height: var(--full); display: grid; grid-template-columns: 1fr 1.02fr; align-items: center; gap: clamp(2rem, 4vw, 5rem); padding: clamp(5rem, 8vw, 8rem) var(--pad) clamp(6rem, 9vw, 9rem); }
 .visit .pad { padding: 0; }
 /* A platform sign: name in three scripts, neighbours on the band */
 .ekimei { background: var(--rice-2); border-radius: 0.6rem; padding-top: 1.3rem; text-align: center; box-shadow: 0 0 0 6px var(--ink); margin: 6px; }
@@ -343,7 +344,7 @@
 .sheet .rail { stroke: var(--ink); stroke-width: 1.4; stroke-dasharray: 5 4; }
 .sheet .bld { fill: #fde3a1; stroke: var(--amber); stroke-width: 0.9; }
 .sheet .park { fill: #f8edc7; stroke: none; }
-.sheet { clip-path: circle(calc(var(--k, 0) * 92%) at 50% 50%); }
+.sheet { clip-path: circle(0% at 50% 50%); }
 .tag { position: absolute; translate: -50% -50%; font: 800 clamp(0.52rem, 0.68vw, 0.74rem)/1 var(--body); text-transform: uppercase; background: var(--ink); color: var(--rice); padding: 0.5em 0.85em; border-radius: 9em; scale: 0; transition: scale 0.55s var(--back); white-space: nowrap; }
 .tag.on { scale: 1; }
 .here { background: var(--sun); color: var(--ink); border-radius: 0.5em; font-size: clamp(0.86rem, 1.15vw, 1.25rem); rotate: -4deg; padding: 0.65em 0.85em; translate: -118% -135%; }
@@ -353,7 +354,7 @@
 .map figcaption { font-size: 0.8rem; margin-top: 0.7rem; }
 
 /* ------------------------------------------------- 09 itadakimasu */
-.end-s { --pile: 17vw; min-height: max(100svh, 44rem); display: flex; flex-direction: column; justify-content: space-between; padding: clamp(3rem, 5vw, 5rem) 0 var(--pile); gap: clamp(3rem, 6vw, 6rem); }
+.end-s { --pile: 17vw; min-height: max(var(--full), 44rem); display: flex; flex-direction: column; justify-content: space-between; padding: clamp(3rem, 5vw, 5rem) 0 var(--pile); gap: clamp(3rem, 6vw, 6rem); }
 .end-s canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .last { position: relative; z-index: 2; display: grid; grid-template-columns: auto 1fr; gap: 1.4rem clamp(1.5rem, 4vw, 5rem); align-items: center; padding-inline: var(--pad); }
 .ticket { position: relative; background: var(--rice); color: var(--ink); border-radius: 1.2rem; padding: 1.4rem 5rem 1.5rem 1.7rem; text-decoration: none; transition: rotate 0.6s var(--back), scale 0.6s var(--back); }
@@ -476,9 +477,9 @@
 	.when { right: 0.8rem; }
 	.when b { font-size: 1.8rem; }
 	.when span { font-size: 1.2rem; }
-	.words { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); padding: 4.6rem var(--pad) 1rem; }
+	.words { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); padding: 4.6rem var(--pad) 0; }
 	.intro-w h2 { font-size: clamp(1.25rem, 5.6vw, 2.6rem); max-width: none; }
-	.said { height: clamp(11rem, 27svh, 18rem); margin: 0.5rem 0; }
+	.said { height: clamp(11rem, calc(var(--sv) * 27), 18rem); margin: 0.5rem 0; }
 	.said b { font-size: clamp(3.2rem, 17vw, 8rem); }
 	.said li:last-child b { font-size: clamp(2.8rem, 14.5vw, 7rem); }
 	.said h3 { font-size: clamp(1.6rem, 8vw, 3.6rem); }
@@ -506,7 +507,7 @@
 	.steps li { font-size: 1.3rem; line-height: 1.5rem; padding: 0 0 0 2.1rem; }
 	.steps li::after { display: none; }
 	.steps li::before { width: 1.5rem; height: 1.5rem; font-size: 0.8rem; top: 0; }
-	.n1 { left: var(--pad); width: auto; bottom: 0.8rem; }
+	.n1 { left: var(--pad); width: auto; bottom: calc(0.8rem + var(--tb)); }
 	.kenbaiki { padding: 0.7rem; }
 	.keys button { display: flex; justify-content: center; align-items: center; gap: 0.4rem; }
 	.keys button b { font-size: 1.25rem; }
@@ -519,7 +520,7 @@
 	.n2 { top: 5.2rem; margin-top: 0; }
 	.named .warp { font-size: 4.6rem; }
 	.head { top: 0.9rem; }
-	#menu .stage { --w: min(44vw, 47svh); --hh: calc(var(--w) * 1.44); grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0.6rem; padding: calc(var(--lip) + 2.3rem) calc(var(--edge) + 3px) calc(var(--edge) + 3px); }
+	#menu .stage { --w: min(44vw, calc(var(--sv) * 47)); --hh: calc(var(--w) * 1.44); grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0.6rem; padding: calc(var(--lip) + 2.3rem) calc(var(--edge) + 3px) calc(var(--edge) + 3px + var(--tb)); }
 	.menu-book { grid-area: 2 / 1; overflow: clip; }
 	.desk { padding-inline: 0.8rem; }
 	.desk h2 { font-size: clamp(1.25rem, 5.4vw, 2.7rem); max-width: none; }
@@ -534,19 +535,19 @@
 	.up .tab-up svg { rotate: 180deg; }
 	.chit { position: absolute; inset: auto 0 100%; border-radius: 0.9rem 0.9rem 0 0; visibility: hidden; opacity: 0; translate: 0 1.2rem; transition: opacity 0.3s, translate 0.5s var(--out), visibility 0s 0.3s; box-shadow: 0 -1.6rem 3rem rgb(20 4 3 / 0.5); }
 	.up .chit { visibility: visible; opacity: 1; translate: 0 0; transition-delay: 0s; }
-	.picked { max-height: 40svh; }
+	.picked { max-height: calc(var(--sv) * 40); }
 	.picked .qty button { width: 2.2rem; }
 	.acts { margin: 0; }
 	.acts a.pill { background: var(--shu); color: var(--rice); }
 	.acts button.pill { display: none; }
 	.head .sign { padding-inline: 0.3rem 0.6rem; margin-left: -0.3rem; }
-	.drift { height: auto; min-height: 0; display: flex; flex-direction: column; padding-bottom: 1.5rem; }
+	.drift { height: auto; min-height: var(--full); display: flex; flex-direction: column; padding-bottom: calc(1.5rem + var(--tb)); }
 	.pitch { display: contents; }
 	.drift :is(.sign, h2, .rules, .catch, .tale) { margin-inline: var(--pad); position: relative; z-index: 2; }
 	.drift .sign { margin-top: 2.6rem; align-self: flex-start; }
 	.catch { gap: 0.4rem; }
 	.catch li { font-size: 0.8rem; }
-	.drift canvas { position: relative; order: 1; height: min(116vw, 58svh); margin-top: -1.6rem; }
+	.drift canvas { position: relative; order: 1; height: min(116vw, calc(var(--sv) * 58)); margin-top: -1.6rem; }
 	.tale { order: 2; margin-top: 0.4rem; padding: 1rem; gap: 0.8rem 1rem; justify-content: center; }
 	.gauge { width: 5.6rem; }
 	.gauge b { font-size: 0.78rem; }
@@ -565,7 +566,7 @@
 	.tag { font-size: 0.5rem; }
 	.tag.far { display: none; }
 	.here { font-size: 0.8rem; }
-	.end-s { --pile: 48vw; min-height: 0; gap: 3.4rem; }
+	.end-s { --pile: 48vw; min-height: var(--full); gap: 3.4rem; }
 	/* Food falls into view below the stamps, not through their names */
 	.end-s canvas { mask-image: linear-gradient(to top, #000 calc(var(--pile) + 13vw + 0.5rem), transparent calc(var(--pile) + 14vw + 2.2rem)); }
 	@media (min-width: 600px) { .end-s { --pile: 30vw; } }
@@ -589,7 +590,7 @@
 .no-gl :is(.hero, #build .stage)::after { content: ''; position: absolute; left: 50%; top: 50%; width: min(19rem, 46vw); aspect-ratio: 0.8; border-radius: 1.4rem; background: url(/stills/ramen.webp) center / cover; translate: -50% -46%; rotate: -3deg; }
 .no-gl #build .stage::after { left: 68%; }
 .no-gl .kenbaiki { display: none; }
-.no-gl .end-s { --pile: 3rem; min-height: 0; }
+.no-gl .end-s { --pile: 3rem; min-height: var(--full); }
 .no-gl .disc { background: url(/stills/matcha.webp) center / cover; }
 .no-gl .drift::after { content: ''; position: absolute; left: 72%; top: 50%; width: min(30rem, 40vw); aspect-ratio: 1; border-radius: 50%; background: url(/stills/red.webp) center / cover; translate: -50% -50%; }
 @media (max-width: 760px) { .no-gl .drift::after { position: static; translate: none; margin: 2rem auto; width: 74vw; order: 1; } }
@@ -599,10 +600,10 @@
 	.cursor { display: none; }
 }
 /* Tablets held upright have the lanterns right under the house rules */
-@media (max-aspect-ratio: 4/5) and (min-width: 600px) { .talk ol { font-size: min(6vw, 4.4svh); } }
+@media (max-aspect-ratio: 4/5) and (min-width: 600px) { .talk ol { font-size: min(6vw, calc(var(--sv) * 4.4)); } }
 /* A phone shows one page at a time; the book slides across to the next. */
 @media (max-width: 640px) {
-	#menu .stage { --w: min(calc(100vw - var(--edge) * 2 - 1.6rem), 41svh); --hh: min(calc(var(--w) * 1.62), 62svh); }
+	#menu .stage { --w: min(calc(100vw - var(--edge) * 2 - 1.6rem), calc(var(--sv) * 41)); --hh: min(calc(var(--w) * 1.62), calc(var(--sv) * 62)); }
 	.pg { --p: calc(var(--w) * 0.055); }
 	.book-shade { display: none; }
 }
