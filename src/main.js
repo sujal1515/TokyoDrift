@@ -5,13 +5,13 @@ import { glide } from './glide.js';
 import { Engine } from './gl/engine.js';
 import { skyline, SEALS, seal } from './tokyo.js';
 import { hero, build, drinks, rain, KOHI, MATCHA } from './gl/views.js';
-import { drift } from './gl/drift.js';
+import { words as table, omise } from './gl/serve.js';
 import { passages } from './passage.js';
 import * as sound from './audio.js';
 import { byobu } from './byobu.js';
 import { brush } from './brush.js';
 import { rest } from './book.js';
-import { menu } from './menu.js';
+import { INTRO, menu } from './menu.js';
 import { wheel as turntable } from './wheel.js';
 import { noren } from './noren.js';
 
@@ -29,9 +29,9 @@ const S = {
 	mx: 0, my: 0, px: 0, py: -9, hover: false, enter: 0,
 	p: { hero: 0, build: 0 }, broth: 'clear', poke: 0,
 	kohi: 'Tiramisu', matcha: 'Strawberry', clink: 0,
-	drift: { x: 0, y: 0, live: false, key: { x: 0, y: 0 }, got: [], metres: 0, again: 0, sx: 0.7, sy: 0.5, calm, tall: false, slide: 0 },
 	toss: 0, raining: false, rx: -9999, ry: -9999, rhover: false, rainPoke: 0,
-	spin: { hero: { v: 0, w: 0 }, build: { v: 0, w: 0 }, drinks: { v: 0, w: 0 } },
+	spin: { hero: { v: 0, w: 0 }, build: { v: 0, w: 0 }, drinks: { v: 0, w: 0 }, room: { v: 0, w: 0 } },
+	words: { at: 0, hue: '#f3b700' },
 };
 
 /* ------------------------------------------------------------- lettering */
@@ -95,8 +95,6 @@ function clock() {
 	const m = +p.find((x) => x.type === 'hour').value * 60 + +p.find((x) => x.type === 'minute').value, a = 690, z = 1410;
 	const open = m >= a && m < z, left = open ? z - m : (a - m + 1440) % 1440;
 	const h = Math.floor(left / 60), mm = left % 60, span = [h && `${h} h`, (mm || !h) && `${mm} min`].filter(Boolean).join(' ');
-	$('[data-status]').textContent = open ? 'Open now' : 'Opens 11:30 AM';
-	$('.status').classList.toggle('open', open);
 	$$('[data-when]').forEach((e) => (e.textContent = open ? 'Open now!' : 'See you soon!'));
 	$$('[data-when2]').forEach((e) => (e.textContent = open ? 'until 11:30 PM' : `Opens ${m < a ? 'today' : 'tomorrow'}, 11:30 AM`));
 	$('.dial .hand').setAttribute('transform', `rotate(${open ? -150 + ((m - a) / (z - a)) * 300 : -150})`);
@@ -152,11 +150,11 @@ engine.next = async (scenes) => {
 	return scenes.reduce((a, b) => (far(b) < far(a) ? b : a));
 };
 const views = Object.fromEntries($$('canvas[data-view]').map((c) => [c.dataset.view, c]));
-const scenes = Object.entries({ hero, build, drinks, rain, drift }).map(([n, make]) => ({ canvas: views[n], make: (kit) => make(kit, S) }));
+const scenes = Object.entries({ hero, words: table, build, omise, drinks, rain }).map(([n, make]) => ({ canvas: views[n], make: (kit) => make(kit, S) }));
 /** The tallest the screen gets. A phone's address bar comes and goes while scrolling; nothing here may move with it. */
 const ruler = Object.assign(document.createElement('div'), { className: 'ruler' });
 document.body.append(ruler);
-let vh = ruler.offsetHeight, vw = innerWidth, box = {}, ring = { x: 0, y: 0, w: 1, h: 1 };
+let vh = ruler.offsetHeight, vw = innerWidth, box = {};
 /** Where something sits on the page, ignoring any lean or slide it has at the moment. */
 const offTop = (el) => {
 	let y = 0;
@@ -177,9 +175,6 @@ function measure() {
 		box[s.id] = { top: end, h };
 		end += h;
 	}
-	const dc = views.drift;
-	S.drift.tall = matchMedia('(max-aspect-ratio: 4/5), (max-width: 760px)').matches;
-	ring = { x: dc.offsetLeft, y: dc.offsetTop, w: dc.clientWidth, h: dc.clientHeight };
 	bends?.resize(root.clientWidth, vh);
 	sections.forEach((s, i) => bends?.hold(i, box[s.id].h));
 	for (const v of scenes) {
@@ -188,8 +183,7 @@ function measure() {
 		v.at = { k: sections.indexOf(s), box: box[s.id], pinned: !!c.closest('.stage'), top: offTop(c) - box[s.id].top - h / 2, h: h * 2 };
 	}
 	engine.views.forEach((v) => (v.at = scenes.find((s) => s.canvas === v.canvas).at));
-	S.portrait = S.drift.tall;
-	words8.resize(S.portrait);
+	words8.resize();
 	pages.resize();
 	curtain.resize();
 	town.fit();
@@ -278,7 +272,7 @@ for (const el of $$('[data-spin]')) {
 	const s = S.spin[el.dataset.spin];
 	let x = 0, id = null;
 	el.addEventListener('pointerdown', (e) => {
-		if (e.target.closest('a, button:not(.clink)')) return;
+		if (e.target.closest('a, button:not(.clink, .whirl)')) return;
 		id = e.pointerId;
 		x = e.clientX;
 	});
@@ -331,7 +325,6 @@ const seals = $('.seals'), toast = $('.toast');
 let flash = 0;
 function rally(fresh) {
 	$('[data-count]').textContent = `${got.size}/${SEALS.length}`;
-	$('[data-stamps]').textContent = `Stamps ${got.size}/${SEALS.length}`;
 	seals.innerHTML = SEALS.map((d) => seal(d, got.has(d[0]))).join('');
 	$('[data-rally]').textContent = got.size === SEALS.length ? 'All six! Show it off at the counter.' : got.size ? `${SEALS.length - got.size} to go. Tap one to go there.` : 'Six stamps hide on this page.';
 	if (!fresh) return;
@@ -351,83 +344,6 @@ function stamp(id) {
 	if (got.size === SEALS.length) [0, 2, 3, 4, 5].forEach((k, i) => setTimeout(() => sound.pluck(k, 0.6), 400 + i * 130));
 }
 rally();
-/* Drift your dinner: mouse, finger or arrow keys, whichever is to hand. */
-const D = S.drift, wheel = { el: $('#drift'), steer: $('.steer'), rules: $('.rules'), chips: $$('.catch li'), again: $('[data-again]'), metres: $('[data-metres]'), at: -9e9, held: null, shown: 0, m: 0, slid: 0, secs: 0, last: 0, a: 0, mood: '', best: 0, needle: $('.needle'), says: $('[data-mood]'), clock: $('[data-secs]'), record: $('[data-best]') };
-try { wheel.best = +localStorage.getItem('td-drift') || 0; } catch { /* private window */ }
-if (wheel.best) wheel.record.removeAttribute('data-none'), wheel.record.textContent = wheel.best.toFixed(1);
-{
-	const say = wheel.rules.innerHTML, keys = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, down = new Set();
-	const aim = (e) => {
-		const b = views.drift.getBoundingClientRect();
-		D.x = ((e.clientX - b.left) / b.width) * 2 - 1;
-		D.y = 1 - ((e.clientY - b.top) / b.height) * 2;
-		wheel.at = performance.now();
-	};
-	wheel.el.addEventListener('pointermove', (e) => (e.pointerType === 'mouse' || e.pointerId === wheel.held) && !e.target.closest('.pitch') && aim(e), { passive: true });
-	wheel.steer.addEventListener('pointerdown', (e) => {
-		wheel.held = e.pointerId;
-		wheel.steer.setPointerCapture(e.pointerId);
-		aim(e);
-	});
-	for (const n of ['pointerup', 'pointercancel']) wheel.steer.addEventListener(n, () => (wheel.held = null));
-	const turn = () => {
-		D.key.x = D.key.y = 0;
-		for (const k of down) (D.key.x += keys[k][0]), (D.key.y += keys[k][1]);
-	};
-	wheel.steer.addEventListener('keydown', (e) => keys[e.key] && (e.preventDefault(), down.add(e.key), turn()));
-	wheel.steer.addEventListener('keyup', (e) => (down.delete(e.key), turn()));
-	wheel.steer.addEventListener('blur', () => (down.clear(), turn()));
-	wheel.again.addEventListener('click', () => {
-		D.again++;
-		D.got.length = 0;
-		wheel.shown = wheel.secs = 0;
-		wheel.clock.textContent = '0.0';
-		wheel.chips.forEach((c) => c.classList.remove('got'));
-		wheel.rules.innerHTML = say;
-		wheel.again.hidden = true;
-		sound.clack(0.8);
-	});
-}
-function driving(now) {
-	const live = wheel.held !== null || !!(D.key.x || D.key.y) || now - wheel.at < 1500;
-	D.live = live;
-	// The clock only runs while somebody is driving, and stops at the fifth topping.
-	const dt = Math.min(0.05, (now - wheel.last) / 1000);
-	wheel.last = now;
-	if (live && wheel.shown < wheel.chips.length && ready) {
-		wheel.secs += dt;
-		const s = wheel.secs.toFixed(1);
-		if (s !== wheel.clock.textContent) wheel.clock.textContent = s;
-	}
-	const a = wheel.a + (D.slide - wheel.a) * (1 - Math.exp(-9 * dt));
-	if (Math.abs(a - wheel.a) > 0.02) {
-		wheel.needle.style.setProperty('--a', ((wheel.a = a) * 1.87).toFixed(1));
-		const mood = a > 58 ? 'Sideways!' : a > 32 ? 'Drifting!' : a > 12 ? 'Sliding' : 'Grip';
-		if (mood !== wheel.mood) wheel.says.textContent = wheel.mood = mood;
-	}
-	wheel.steer.style.transform = `translate(${(ring.x + D.sx * ring.w).toFixed(1)}px,${(ring.y + D.sy * ring.h).toFixed(1)}px)`;
-	if (D.got.length > wheel.shown) {
-		const kind = D.got[wheel.shown++];
-		wheel.chips.find((c) => c.dataset.top === kind).classList.add('got');
-		sound.pluck(wheel.shown, 0.7);
-		sound.splash();
-		if (wheel.shown === wheel.chips.length) {
-			const s = Math.round(wheel.secs * 10) / 10, first = !wheel.best || s < wheel.best;
-			wheel.rules.textContent = `Fully loaded in ${s.toFixed(1)} seconds. ${first ? 'That is your best yet.' : 'That is one proper bowl of ramen.'}`;
-			if (first) {
-				wheel.record.removeAttribute('data-none');
-				wheel.record.textContent = (wheel.best = s).toFixed(1);
-				try { localStorage.setItem('td-drift', s); } catch { /* private window */ }
-			}
-			wheel.again.hidden = false;
-			stamp('drift');
-		}
-	}
-	const n = Math.round(D.metres);
-	if (n === wheel.m) return;
-	if (n > wheel.m && now - wheel.slid > 1500 && n % 6 === 0) (wheel.slid = now), sound.slide();
-	wheel.metres.textContent = wheel.m = n;
-}
 const press = (list, on) => list.forEach((b) => b.setAttribute('aria-pressed', b === on));
 const broths = $$('[data-broth]'), tkt = $('.tkt');
 /** The machine swallows the old ticket and prints a new one. */
@@ -445,6 +361,7 @@ for (const [k, list] of [['kohi', KOHI], ['matcha', MATCHA]]) {
 	const bs = $$('button', host);
 	bs.forEach((b) => b.addEventListener('click', () => ((S[k] = b.textContent), press(bs, b), S.clink++, sound.clack(0.8))));
 }
+$('.whirl').addEventListener('click', () => ((S.spin.room.w += 60), sound.pluck(3, 0.4), sound.slide(), stamp('spin')));
 $('[data-clink]').addEventListener('click', () => (S.clink++, sound.pluck(5, 0.5), sound.clack(1), stamp('clink')));
 const top = $('.top'), snd = $$('[data-sound]');
 let away = false, lastY = 0;
@@ -454,10 +371,10 @@ snd.forEach((b) => b.addEventListener('click', () => {
 	sound.setMuted(!on);
 	if (on) sound.pluck(4);
 }));
-/* The table of words turns under the hand: upwards where it hangs at the side, sideways where it sits below. */
+/* The table of words turns under the hand. */
 {
 	const step = () => (box.story.h - vh) / (words8.n - 1);
-	dragScroll($('.wheel'), 'story', () => step() / ($('.wheel').clientWidth * 0.5), (d) => (S.portrait ? -d.x : -d.y));
+	dragScroll($('.wheel'), 'story', () => step() / ($('.wheel').clientWidth * 0.5));
 	$$('[data-leaf]').forEach((b) => b.addEventListener('click', () => {
 		const k = clamp(Math.round(track('story') * (words8.n - 1)) + +b.dataset.leaf, 0, words8.n - 1);
 		lenis.scrollTo(box.story.top + k * step(), { duration: calm ? 0 : 1.1, force: true });
@@ -585,36 +502,34 @@ document.addEventListener('click', (e) => {
 	if (!a) return;
 	e.preventDefault();
 	const t = $(a.getAttribute('href')), inside = a.closest('.wall'), d = SEALS.find((x) => x[0] === a.dataset.seal), b = box[t.id];
-	// From the side menu the page is changed while it is out of the way, then slides back in.
-	if (inside) return aside.leave(b.top, t);
-	lenis.scrollTo(b.top + (d ? d[4] * Math.max(0, b.h - vh) : 0), { duration: calm ? 0 : 1.6 });
+	// The menu book is found already open: watching it fall open is for those who scroll there.
+	const y = b.top + (d ? d[4] : t.id === 'menu' ? INTRO : 0) * Math.max(0, b.h - vh);
+	// From the side menu the page is changed while the paper covers it.
+	if (inside) return aside.leave(y, t);
+	lenis.scrollTo(y, { duration: calm ? 0 : 1.6 });
 	t.tabIndex = -1;
 	t.focus({ preventScroll: true });
 });
 
-/* The side menu: the page slides off and shows the wall behind it. */
+/* The side menu: paper slides over the page, and on across the whole of it when a place is picked. */
 const aside = (() => {
-	const wall = $('#wall'), btn = $('[data-open]'), main = $('main'), slats = $$('.slats a'), peek = $('.peek'), img = $('img', peek);
+	const wall = $('#wall'), btn = $('[data-open]'), main = $('main'), ways = $$('.places a');
 	let open = false, tidy = 0;
-	/** Cuts the page to what is on screen, so it moves as one sheet and not as the whole roll. */
+	/** Cuts the page to what is on screen, so one sheet moves and not the whole roll. */
 	const cut = (y) => {
-		root.style.setProperty('--oy', `${y + vh / 2}px`);
 		root.style.setProperty('--ct', `${y}px`);
 		root.style.setProperty('--cb', `${Math.max(0, main.offsetHeight - y - vh)}px`);
 	};
-	const show = (a) => {
-		if (peek.a === a) return;
-		peek.a = a;
-		img.src = `/stills/${a.dataset.pic}.webp`;
-		$('b', peek).textContent = a.dataset.name;
-		$('span', peek).textContent = a.dataset.say;
-		peek.classList.remove('new');
-		void peek.offsetWidth;
-		peek.classList.add('new');
-	};
 	const here = () => sections.reduce((k, s) => (box[s.id].top <= scrollY + vh * 0.5 ? s.id : k), 'hero');
-	const set = (on, to) => {
-		if (on === open || document.body.classList.contains('loading')) return;
+	const clear = (ms) => {
+		tidy = setTimeout(() => {
+			// The sheets go back to their corner unseen, ready for the next time.
+			root.classList.remove('aside', 'over', 'gone');
+			lenis.start();
+		}, calm ? 0 : ms);
+	};
+	const set = (on) => {
+		if (on === open || root.classList.contains('over') || document.body.classList.contains('loading')) return;
 		open = on;
 		clearTimeout(tidy);
 		btn.setAttribute('aria-expanded', on);
@@ -625,39 +540,46 @@ const aside = (() => {
 			lenis.stop();
 			cut(scrollY);
 			const id = here();
-			slats.forEach((a) => (a.hash === `#${id}` ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
-			show(slats.find((a) => a.hash === `#${id}`) || slats[0]);
+			ways.forEach((a) => (a.hash === `#${id}` ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
 			root.classList.add('aside');
 			void main.offsetWidth; // the page must be cut to size before it starts to move
 			root.classList.add('open');
-			sound.slide();
 			$('.shut').focus({ preventScroll: true });
 		} else {
 			root.classList.remove('open');
-			tidy = setTimeout(() => {
-				root.classList.remove('aside');
-				lenis.start();
-			}, calm ? 0 : 640);
-			if (to) (to.tabIndex = -1), to.focus({ preventScroll: true });
-			else btn.focus({ preventScroll: true });
+			clear(880);
+			btn.focus({ preventScroll: true });
 		}
 	};
 	btn.addEventListener('click', () => set(true));
 	$$('[data-shut]').forEach((b) => b.addEventListener('click', () => set(false)));
 	addEventListener('keydown', (e) => e.key === 'Escape' && set(false));
-	slats.forEach((a, i) => {
-		a.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && (show(a), sound.pluck(i % 6, 0.18)));
-		a.addEventListener('focus', () => show(a));
-	});
+	ways.forEach((a, i) => a.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && sound.pluck(i % 6, 0.18)));
 	return {
 		get open() { return open || root.classList.contains('aside'); },
-		leave(y, to) {
+		/** Covers the page, changes it, and uncovers it again. */
+		async leave(y, to) {
+			if (!open || root.classList.contains('over')) return;
+			root.classList.add('over');
+			sound.slide();
+			await wait(calm ? 0 : 520);
 			lenis.scrollTo(y, { immediate: true, force: true });
 			cut(y);
 			// Out of the way at once, so it never covers the title of the page you picked.
 			top.classList.toggle('away', (away = y > vh * 0.3));
 			lastY = y;
-			requestAnimationFrame(() => requestAnimationFrame(() => set(false, to)));
+			// Let the new page be laid out and painted while nobody can see it.
+			await painted();
+			await painted();
+			open = false;
+			btn.setAttribute('aria-expanded', false);
+			wall.inert = true;
+			main.inert = top.inert = false;
+			root.classList.add('gone');
+			root.classList.remove('open');
+			to.tabIndex = -1;
+			to.focus({ preventScroll: true });
+			clear(900);
 		},
 	};
 })();
@@ -718,11 +640,11 @@ function frame(now) {
 	const lie = (id) => (bends ? Math.max(y, box[id].top) : y), yS = lie('story');
 	if (yS < box.story.top + box.story.h + vh && yS > box.story.top - vh * 1.2) {
 		const q = clamp((yS - box.story.top) / (box.story.h - vh)) * (words8.n - 1), no = Math.round(q);
-		words8.turn(rest(q));
+		words8.turn((S.words.at = rest(q)));
 		if (no !== words8.no) {
 			$('[data-word-no]').textContent = (words8.no = no) + 1;
 			saids.forEach((l, i) => l.classList.toggle('on', i === no));
-			$('.wheel').style.setProperty('--hue', `var(--${HUES[no]})`);
+			S.words.hue = getComputedStyle(root).getPropertyValue(`--${HUES[no]}`).trim();
 			$$('[data-leaf]').forEach((b) => (b.disabled = no + +b.dataset.leaf < 0 || no + +b.dataset.leaf > words8.n - 1));
 		}
 	}
@@ -776,12 +698,13 @@ function frame(now) {
 		}
 	}
 	if (S.enter) ink();
-	driving(now);
 	if (!ready) return;
 	// Pages lie on top of each other, so being on screen is not enough: it has to be the page you are looking at.
 	for (const v of engine.views) {
 		const b = v.at;
 		if (!b) continue;
+		// Ready: the pictures that stood in for it can go.
+		if (v.live && !v.shown) (v.shown = true), v.canvas.parentElement.classList.add('live');
 		// Worked out rather than measured: asking the browser would make it lay the page out again on every frame.
 		const from = bends && b.k === bends.next ? 0 : bends && b.k < sections.length - 1 ? Math.max(vh - b.box.h, b.box.top - y) : b.box.top - y;
 		v.on = (!bends || b.k === bends.on || b.k === bends.next) && (b.pinned ? from < vh && from + b.box.h > 0 : from + b.top < vh && from + b.top + b.h > 0);
@@ -801,7 +724,7 @@ addEventListener('resize', () => {
 	// A phone's address bar changes only the height, and nothing on the page depends on that.
 	if (finger && innerWidth === lw) return;
 	lw = innerWidth;
-	if (aside.open) root.classList.remove('aside', 'open'), $('.shut').click();
+	if (aside.open) $('.shut').click();
 	rt = setTimeout(layout, 120);
 });
 

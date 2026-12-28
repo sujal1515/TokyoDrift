@@ -1,35 +1,33 @@
 /**
- * Eight plates on a big round table, half of it out of sight. The plate nearest the words is the one being talked about.
- * `at` counts plates; whole numbers bring one to rest in front.
+ * Photographs of the turning table (gl/serve.js), one for each word. They stand in until the real one is ready, and
+ * wherever there is no 3D. `at` counts words; whole numbers bring one to rest in front.
  */
-const smooth = (x) => x * x * (3 - 2 * x);
+/** How much of the scene fits in the height of the picture: the live table and its photographs must agree on this. */
+export const reach = (asp) => {
+	const k = Math.min(1, Math.max(0, (asp - 0.85) / 0.25));
+	return Math.max((asp > 1.25 ? 10.6 : 8.1 + 2.2 * k) / asp, 7.9);
+};
+export const SHOT = 1.3; // width over height of each photograph
 
 export function wheel(root) {
-	const plates = [...root.querySelectorAll('.plate')], n = plates.length;
-	let R = 0, from = 180, cx = 0, cy = 0, was = NaN;
+	const shots = [...root.querySelectorAll('.turns li')];
+	let on = -1;
 	return {
-		n,
-		/** Wide screens hang the table off the right edge, tall ones off the bottom. */
-		resize(tall) {
+		n: shots.length,
+		resize() {
 			const w = root.clientWidth, h = root.clientHeight;
-			R = tall ? Math.min(w * 0.72, h * 0.66) : Math.min(w * 0.66, h * 0.62);
-			from = tall ? -90 : 180;
-			cx = tall ? w / 2 : w;
-			cy = tall ? R * 1.46 : h / 2;
-			root.style.setProperty('--r', `${R}px`);
-			root.style.setProperty('--cx', `${cx}px`);
-			root.style.setProperty('--cy', `${cy}px`);
-			was = NaN;
+			root.style.setProperty('--th', `${((h * reach(SHOT)) / reach(w / h)).toFixed(1)}px`);
 		},
 		turn(at) {
-			if (Math.abs(at - was) < 0.0004) return;
-			was = at;
-			plates.forEach((el, i) => {
-				const u = ((((i - at) % n) + n * 1.5) % n) - n / 2, near = smooth(Math.max(0, 1 - Math.abs(u)));
-				const a = ((from + (from === 180 ? -u : u) * 45) * Math.PI) / 180;
-				el.style.transform = `translate(-50%,-50%) translate(${(cx + Math.cos(a) * R).toFixed(1)}px,${(cy + Math.sin(a) * R).toFixed(1)}px) rotate(${(u * (from === 180 ? -45 : 45)).toFixed(2)}deg) scale(${(0.6 + 0.4 * near).toFixed(4)})`;
-				el.style.visibility = Math.abs(u) > 2.6 ? 'hidden' : '';
+			const k = Math.round(at);
+			if (k === on) return;
+			shots.forEach((el, i) => {
+				el.classList.toggle('on', i === k);
+				// Only the one on show and its neighbours are fetched, and none at all once the real table is there.
+				const img = el.firstElementChild;
+				if (!img.src && Math.abs(i - k) < 2 && !root.classList.contains('live')) img.src = img.dataset.src;
 			});
+			on = k;
 		},
 	};
 }

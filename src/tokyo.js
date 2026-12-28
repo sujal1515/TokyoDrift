@@ -46,7 +46,7 @@ export function skyline(host) {
 
 /* ------------------------------------------------------------- stamp rally */
 export const SEALS = [
-	['broth', '麺', 'Pick a broth', '#build', 0.64], ['flip', '餃', 'Flip the gyoza', '#build', 0.96], ['drift', '走', 'Drift the bowl', '#drift', 0],
+	['broth', '麺', 'Pick a broth', '#build', 0.64], ['flip', '餃', 'Flip the gyoza', '#build', 0.96], ['spin', '丼', 'Spin the bowl', '#room', 0.56],
 	['strum', '弦', 'Strum the guitar', '#room', 0.56], ['clink', '乾', 'Clink the glasses', '#hours', 0.4], ['toss', '食', 'Toss the food', '#end', 1],
 ];
 export const seal = ([id, k, what, to], got) => `<li class="${got ? 'got' : ''}"><a href="${to}" data-seal="${id}" aria-label="${what}${got ? ', stamped' : ''}"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="36" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="40" cy="40" r="29.500" fill="none" stroke="currentColor" stroke-width="1.600"/><text x="40" y="54" text-anchor="middle" lang="ja">${k}</text></svg><span>${what}</span></a></li>`;

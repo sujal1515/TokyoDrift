@@ -140,6 +140,17 @@ export class Engine {
 			this.draw(v);
 			for (const [o, a, b, c] of all) (o.visible = a), (o.frustumCulled = b), (o.layers.mask = c);
 		}
+		// The rest share those surfaces but have shapes of their own to hand over: a few at a time, never all at once.
+		const left = all.filter(([o]) => o.isMesh && !meshes.includes(o));
+		for (let i = 0; i < left.length; i += 8) {
+			await new Promise((f) => setTimeout(f));
+			await this.pause?.();
+			const some = new Set(left.slice(i, i + 8).map(([o]) => o));
+			for (const [o] of all) (o.visible = true), (o.frustumCulled = false), (o.layers.mask = some.has(o) ? 1 : 0);
+			v.lit = false;
+			this.draw(v);
+			for (const [o, a, b, c] of all) (o.visible = a), (o.frustumCulled = b), (o.layers.mask = c);
+		}
 		await new Promise((f) => setTimeout(f));
 		await this.pause?.();
 		v.lit = false;

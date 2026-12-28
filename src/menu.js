@@ -50,7 +50,7 @@ const SPREADS = [
 ];
 const OPEN = 5, N = SPREADS.length;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = (x) => x * x * (3 - 2 * x), mix = (a, b, t) => a + (b - a) * t;
-const INTRO = 0.1; // the first tenth of the scroll: the book spins in, fanned out, and falls open
+export const INTRO = 0.1; // the first tenth of the scroll: the book spins in, fanned out, and falls open
 
 export function menu(root, { sound, go, light }) {
 	const host = root.querySelector('.leaves'), slip = root.querySelector('.tally'), order = new Map();

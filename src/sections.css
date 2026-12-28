@@ -51,12 +51,15 @@
 .leafing svg { width: 1.2rem; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .wheel { position: relative; height: 100%; overflow: clip; cursor: grab; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
 .wheel.held { cursor: grabbing; }
-/* The table: a flat disc whose colour follows the word */
-.table { position: absolute; left: var(--cx); top: var(--cy); width: calc(var(--r) * 1.5); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: var(--hue, var(--sun)); transition: background 0.8s; }
-.table::after { content: ''; position: absolute; inset: 30%; border-radius: 50%; background: var(--rice); }
-.plates { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
-.plate { position: absolute; left: 0; top: 0; width: calc(var(--r) * 0.84); aspect-ratio: 1; border-radius: 50%; padding: calc(var(--r) * 0.028); background: var(--rice-2); box-shadow: 0 calc(var(--r) * 0.03) calc(var(--r) * 0.09) rgb(35 16 10 / 0.24), inset 0 0 0 calc(var(--r) * 0.008) rgb(35 16 10 / 0.1); will-change: transform; }
-.plate img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+/* Stills of the turning table, swapped for the live one as soon as it is ready */
+.turns { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.turns li { position: absolute; left: 50%; top: 50%; height: var(--th, 100%); aspect-ratio: 1.3; translate: -50% -50%; opacity: 0; transition: opacity 0.45s; }
+.turns li.on { opacity: 1; }
+.turns img { width: 100%; height: 100%; }
+.wheel canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.6s; }
+.turns { transition: opacity 0.5s 0.15s, visibility 0s 0.7s; }
+.wheel.live canvas { opacity: 1; }
+.wheel.live .turns { opacity: 0; visibility: hidden; }
 
 /* ------------------------------------------------------- 03 one bowl */
 .track { height: calc(var(--len) / 100 * var(--full)); }
@@ -231,45 +234,14 @@
 .acts button.pill { background: none; color: var(--rice); box-shadow: inset 0 0 0 2px rgb(255 243 220 / 0.5); }
 .acts button.pill:hover { box-shadow: inset 0 0 0 2px var(--rice); }
 
-/* ----------------------------------------------------- 05 the drift */
-.drift { height: var(--full); min-height: 38rem; }
-.drift canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.steer { position: absolute; left: 0; top: 0; width: 10rem; height: 10rem; margin: -5rem; border-radius: 50%; cursor: grab; touch-action: none; }
-.steer:active { cursor: grabbing; }
-.pitch { position: relative; z-index: 2; height: 100%; width: min(46%, 40rem); padding: clamp(4rem, 9vh, 6rem) 0 clamp(2rem, 6vh, 4rem) var(--pad); display: flex; flex-direction: column; align-items: flex-start; }
-.pitch h2 { color: var(--ink); }
-.rules { font-weight: 700; font-size: clamp(1.05rem, 1.35vw, 1.35rem); line-height: 1.45; max-width: 24em; margin-top: 1.2rem; min-height: 2.9em; }
-.bytouch { display: none; }
-@media (hover: none) { .bytouch { display: inline; } .byhand { display: none; } }
-.catch { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.1rem; }
-.catch li { display: flex; align-items: center; gap: 0.5em; font-weight: 700; font-size: 0.95rem; line-height: 1; padding: 0.42em 1.05em 0.42em 0.5em; border-radius: 9em; box-shadow: inset 0 0 0 2px var(--ink); transition: background 0.4s, color 0.4s; }
-.catch svg { width: 1.6em; height: 1.6em; }
-.catch .got { background: var(--ink); color: var(--rice); animation: bite 0.5s var(--back); }
-@keyframes bite { 40% { scale: 1.16; } }
-/* The dashboard */
-.tale { position: relative; margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem 1.6rem; background: var(--ink); color: var(--rice); border-radius: 1.5rem; padding: 1.1rem 1.5rem 1.1rem 1.3rem; }
-.gauge { width: 8.2rem; text-align: center; }
-.gauge svg { width: 100%; }
-.needle { transform-origin: 64px 66px; rotate: calc(var(--a, 0) * 1deg - 84deg); }
-.gauge b { display: block; margin-top: 0.45rem; font: 400 0.98rem/1 var(--script); text-transform: uppercase; color: var(--sun); }
-.tale dl { display: flex; gap: 1.5rem; margin: 0; }
-.tale dt { font: 700 0.78rem/1.2 var(--body); opacity: 0.8; white-space: nowrap; }
-.tale dd { margin: 0.35rem 0 0; font: 900 clamp(2.1rem, 5.6vh, 3.2rem)/0.9 var(--tall); font-variant-numeric: tabular-nums; min-width: 1.9em; white-space: nowrap; }
-.tale dd:has([data-none]) small { display: none; }
-.tale dd small { font: 700 0.85rem/1 var(--body); margin-left: 0.15em; }
-/* Sits on the edge of the dashboard, so its arrival moves nothing */
-.again { position: absolute; right: 1.2rem; top: 0; translate: 0 -50%; background: var(--sun); color: var(--ink); animation: bite 0.5s var(--back); }
-.again:hover { background: var(--rice); color: var(--ink); }
-.again[hidden] { display: none; }
-
-/* ----------------------------------------------------- 06 the room */
+/* ----------------------------------------------------- 05 the room */
 @property --l0 { syntax: '<number>'; inherits: true; initial-value: 0; }
 @property --l1 { syntax: '<number>'; inherits: true; initial-value: 0; }
 @property --l2 { syntax: '<number>'; inherits: true; initial-value: 0; }
 .dark { background: #3a150c; color: var(--rice); --cut: #3a150c; }
 .omise { background: #170806; }
 .inn { --ar: 1.7778; position: absolute; left: 50%; top: 50%; width: max(100%, calc(var(--full) * var(--ar))); aspect-ratio: var(--ar); translate: -50% -50%; scale: 1; touch-action: pan-y;
-	--x0: 12%; --y0: 8.5%; --x1: 75%; --y1: 20.5%; --x2: 29.3%; --y2: 21%; --bx: 78%; --by: 86%; transition: --l0 0.9s var(--out), --l1 0.9s var(--out), --l2 0.9s var(--out); }
+	--x0: 12%; --y0: 8.5%; --x1: 75%; --y1: 20.5%; --x2: 29.3%; --y2: 21%; --bx: 77%; --by: 88%; --bw: 40%; transition: --l0 0.9s var(--out), --l1 0.9s var(--out), --l2 0.9s var(--out); }
 .inn img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .inn { will-change: transform; background: #000; }
 .dimmed { opacity: 0.3; } /* the unlit room; a filter here would be worked out again on every frame */
@@ -283,8 +255,14 @@
 .lamp[data-lamp='1'] { left: var(--x1); top: var(--y1); }
 .lamp[data-lamp='2'] { left: var(--x2); top: var(--y2); }
 .lamp:focus-visible, .try button:focus-visible { outline-color: var(--sun); }
-.steam-r { position: absolute; left: var(--bx); top: calc(var(--by) - 10%); width: 9%; height: 30%; translate: -50% -100%; background: radial-gradient(closest-side at 50% 72%, rgb(255 176 120 / 0.2), transparent), radial-gradient(closest-side at 38% 34%, rgb(255 176 120 / 0.1), transparent); animation: waft 6s ease-in-out infinite; pointer-events: none; }
-@keyframes waft { 0%, 100% { transform: translateX(-9%) scale(0.86, 0.9); opacity: 0.6; } 50% { transform: translateX(9%) scale(1.06, 1.12); opacity: 1; } }
+/* The bowl that floats over the near table: a canvas laid on the picture, or a cut-out where there is no 3D */
+.inn :is(.hover, .whirl) { position: absolute; inset: auto; left: var(--bx); top: var(--by); width: var(--bw); height: auto; aspect-ratio: 1.05; translate: -50% -72%; }
+.inn .hover { pointer-events: none; opacity: 0; transition: opacity 0.6s; }
+.inn .whirl { width: calc(var(--bw) * 0.7); aspect-ratio: 1.5; translate: -50% -58%; border-radius: 40%; cursor: grab; touch-action: pan-y; }
+.inn .hover-still { inset: auto; left: var(--bx); top: var(--by); width: var(--bw); height: auto; aspect-ratio: 1.05; translate: -50% -72%; transition: opacity 0.5s 0.2s; animation: hover-by 6s infinite ease-in-out; }
+.inn.live .hover { opacity: 1; }
+.inn.live .hover-still { opacity: 0; animation: none; }
+@keyframes hover-by { 0%, 50%, 100% { transform: none; } 25% { transform: translateY(-1%); } 75% { transform: translateY(1%); } }
 .shade { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 52% 74% at 0 100%, rgb(23 8 6 / 0.94) 30%, rgb(23 8 6 / 0.6) 62%, transparent); opacity: var(--in, 0); will-change: opacity; }
 .talk { position: absolute; left: var(--pad); bottom: calc(clamp(2.4rem, 8vh, 5.4rem) + var(--tb)); width: min(33vw, 34rem); opacity: 0; translate: 0 1.6rem; transition: opacity 0.6s, translate 0.9s var(--out); }
 .talk.on { opacity: 1; translate: 0 0; }
@@ -302,7 +280,7 @@
 @keyframes pop { to { translate: var(--nx) -6rem; opacity: 0; rotate: 30deg; } }
 .stage .noren { height: 100%; pointer-events: none; }
 
-/* ------------------------------------------------------- 07 kanpai */
+/* ------------------------------------------------------- 06 kanpai */
 .hours { min-height: max(var(--full), 45rem); padding: clamp(3.4rem, 6vw, 5.4rem) 0 clamp(6rem, 8vw, 8rem); overflow-x: clip; touch-action: pan-y; }
 .hours canvas { position: absolute; left: 0; top: 50%; width: 100%; height: calc(var(--sv) * 100); translate: 0 -50%; pointer-events: none; }
 .disc { position: absolute; left: 77%; top: 50%; translate: -50% -50%; width: min(38vw, 76vh); aspect-ratio: 1; border-radius: 50%; background: var(--shu); }
@@ -319,7 +297,7 @@
 .pour { margin-top: 1.4rem; max-width: 36rem; }
 .pour p { font-weight: 900; margin: 0.9rem 0 0.5rem; }
 
-/* ------------------------------------------------- 08 the way here
+/* ------------------------------------------------- 07 the way here
    A shop banner on its bamboo pole, the address, and the neighbourhood on a gold folding screen. */
 .visit { --lip: 2.55rem; --sh: calc(var(--sv) * 100 - var(--lip) - var(--edge)); min-height: var(--full); display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 52vw); align-items: center; gap: clamp(1.6rem, 3vw, 4rem); padding: calc(var(--lip) + 3.4rem) calc(var(--pad) + 0.6rem) calc(var(--edge) + 1.8rem + var(--tb)) calc(var(--pad) + 0.6rem); overflow: clip; }
 .visit .redline { top: var(--lip); }
@@ -390,7 +368,7 @@
 .ways a:first-child::before { content: '←'; grid-row: 1 / 3; }
 .ways a:last-child::after { content: '→'; grid-area: 1 / 2 / 3; }
 
-/* ------------------------------------------------- 09 itadakimasu */
+/* ------------------------------------------------- 08 itadakimasu */
 .end-s { --pile: 17vw; min-height: max(var(--full), 44rem); display: flex; flex-direction: column; justify-content: space-between; padding: clamp(3rem, 5vw, 5rem) 0 var(--pile); gap: clamp(3rem, 6vw, 6rem); }
 .end-s canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .last { position: relative; z-index: 2; display: grid; grid-template-columns: auto 1fr; gap: 1.4rem clamp(1.5rem, 4vw, 5rem); align-items: center; padding-inline: var(--pad); }
@@ -481,25 +459,12 @@
 	.fish > span { font-size: 0.8rem; gap: 0.05rem; }
 	.swirl { width: 1.1rem; }
 	.fish em { right: -0.7rem; bottom: -0.35rem; font-size: 0.62rem; padding: 0.35em 0.6em; }
-	.badge { gap: 0.2rem; }
-	.badge svg { width: 0.95rem; height: 0.95rem; }
 	.badge b { font-size: 1rem; }
-	.status { font-size: 0.53rem; }
 	.ema { right: calc(var(--edge) + 0.5rem); width: 4.9rem; }
 	.ema span { font-size: 0.76rem; }
-	.wall { --far: 87vw; }
-	.aside.open { --far: 87vw; }
-	.wall-in { width: 84vw; padding: 1rem 0.6rem 1rem 1rem; }
-	.wall nav { max-height: none; }
-	.slats { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 0.7rem 0.45rem; }
-	.slats a { padding: 1.6rem 0 0.7rem; }
-	.slats b { font-size: clamp(1.15rem, min(6vw, 3.3vh), 2.4rem); }
-	.slats span { font-size: 1.05rem; }
-	.peek { gap: 0.8rem; }
-	.peek img { width: 5.2rem; }
-	.peek b { font-size: 1.35rem; }
-	.peek span { font-size: 0.86rem; display: block; }
-	.wall-foot .pill { padding: 0.85em 1.1em; font-size: 0.74rem; }
+	.wall { --w: 100vw; }
+	.wall-in { padding: 1.1rem 1.5rem 1.2rem; }
+	.places span { font-size: clamp(2.4rem, min(13vw, calc(var(--sv) * 7.6)), 5rem); }
 	.when small, .steps i { display: none; }
 	.hero .word { left: 4vw; right: 4vw; top: 2rem; translate: none; }
 	.sun { width: 96vw; top: 57%; }
@@ -521,12 +486,11 @@
 	.said li:last-child b { font-size: clamp(2.8rem, 14.5vw, 7rem); }
 	.said h3 { font-size: clamp(1.6rem, 8vw, 3.6rem); }
 	.wheel { margin-inline: calc(var(--pad) * -1); }
-	.inn { --ar: 0.5; --x0: -90%; --y0: 0%; --x1: 75.4%; --y1: 32%; --x2: 25%; --y2: 30%; --bx: 50%; --by: 82%; }
+	.inn { --ar: 0.5; --x0: -90%; --y0: 0%; --x1: 75.4%; --y1: 32%; --x2: 25%; --y2: 30%; --bx: 50%; --by: calc(50% + var(--full) * var(--bk, 0.378)); --bw: min(98%, calc(var(--sv) * 50)); }
 	.lamplit { --m: radial-gradient(ellipse calc(var(--l1) * 105%) calc(var(--l1) * 62%) at var(--x1) var(--y1), #000 34%, transparent), radial-gradient(ellipse calc(var(--l2) * 105%) calc(var(--l2) * 62%) at var(--x2) var(--y2), #000 34%, transparent), radial-gradient(ellipse 90% 22% at var(--bx) var(--by), #000 45%, transparent); }
 	.lamp { width: 20%; }
 	.lamp[data-lamp='0'] { display: none; }
 	.strum { left: 26%; width: 46%; top: 27%; height: 38%; }
-	.steam-r { width: 30%; height: 16%; top: calc(var(--by) - 6%); }
 	.shade { background: linear-gradient(rgb(23 8 6 / 0.95) 10%, rgb(23 8 6 / 0.7) 20%, transparent 27%); }
 	.talk { width: auto; right: var(--pad); bottom: auto; top: 1.6rem; }
 	.talk .sign { margin-bottom: 0.7rem; }
@@ -578,20 +542,6 @@
 	.acts a.pill { background: var(--shu); color: var(--rice); }
 	.acts button.pill { display: none; }
 	.head .sign { padding-inline: 0.3rem 0.6rem; margin-left: -0.3rem; }
-	.drift { height: auto; min-height: var(--full); display: flex; flex-direction: column; padding-bottom: calc(1.5rem + var(--tb)); }
-	.pitch { display: contents; }
-	.drift :is(.sign, h2, .rules, .catch, .tale) { margin-inline: var(--pad); position: relative; z-index: 2; }
-	.drift .sign { margin-top: 2.6rem; align-self: flex-start; }
-	.catch { gap: 0.4rem; }
-	.catch li { font-size: 0.8rem; }
-	.drift canvas { position: relative; order: 1; height: min(116vw, calc(var(--sv) * 58)); margin-top: -1.6rem; }
-	.tale { order: 2; margin-top: 0.4rem; padding: 1rem; gap: 0.8rem 1rem; justify-content: center; }
-	.gauge { width: 5.6rem; }
-	.gauge b { font-size: 0.78rem; }
-	.tale dl { gap: 0.9rem; }
-	.tale dt { font-size: 0.68rem; }
-	.tale dd { font-size: 1.9rem; }
-	.steer { width: 8rem; height: 8rem; margin: -4rem; z-index: 3; }
 	.hours { padding-bottom: 3rem; display: flex; flex-direction: column; }
 	.hours .pad { width: auto; }
 	.hours canvas { position: relative; top: 0; translate: none; height: 104vw; margin-top: 2.4rem; order: 2; }
@@ -628,15 +578,13 @@
 	.base { gap: 1rem; }
 	.to-top span { display: none; }
 }
-.no-gl :is(canvas[data-view], [data-broth], [data-flip], .clink, .slot, .led, .rally, .steer, .rules, .catch, .tale, [data-toss]) { display: none; }
+.no-gl :is(canvas[data-view], .whirl, [data-broth], [data-flip], .clink, .slot, .led, .rally, [data-toss]) { display: none; }
 /* Without WebGL the baked stills stand in for the live 3D. */
 .no-gl #build .stage::after { content: ''; position: absolute; left: 50%; top: 50%; width: min(19rem, 46vw); aspect-ratio: 0.8; border-radius: 1.4rem; background: url(/stills/ramen.webp) center / cover; translate: -50% -46%; rotate: -3deg; }
 .no-gl #build .stage::after { left: 68%; }
 .no-gl .kenbaiki { display: none; }
 .no-gl .end-s { --pile: 3rem; min-height: var(--full); }
 .no-gl .disc { background: url(/stills/matcha.webp) center / cover; }
-.no-gl .drift::after { content: ''; position: absolute; left: 72%; top: 50%; width: min(30rem, 40vw); aspect-ratio: 1; border-radius: 50%; background: url(/stills/red.webp) center / cover; translate: -50% -50%; }
-@media (max-width: 760px) { .no-gl .drift::after { position: static; translate: none; margin: 2rem auto; width: 74vw; order: 1; } }
 @media (prefers-reduced-motion: reduce) {
 	*, ::before, ::after { animation: none !important; transition-duration: 0.01s !important; transition-delay: 0s !important; }
 	[data-words] .t { opacity: 1; }
@@ -652,3 +600,5 @@
 }
 /* Short, wide screens: the book comes first */
 @media (min-aspect-ratio: 4/5) and (max-height: 640px) { .desk h2 { display: none; } .tabs { margin-top: 0; } }
+/* On a tablet the table in the picture starts lower down, so the bowl hangs lower too. */
+@media (min-width: 600px) and (max-aspect-ratio: 4/5) { .inn { --bk: 0.425; } }

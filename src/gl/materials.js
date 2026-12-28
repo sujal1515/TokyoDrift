@@ -131,7 +131,7 @@ export function createMaterials(renderer, { mobile = false } = {}) {
 		col = mix(col, uOil, oil*.34);
 		float flake = smoothstep(.83,.86, vn(vec3(q*40.,3.))) * smoothstep(.46,.6,cloud+.1);
 		col = mix(col, uFlake, flake*uSpice);
-		h = dome + .006*vn(vec3(q*4.,uT*.35)); rough = .05 + flake*.2;
+		h = (dome + .006*vn(vec3(q*4.,uT*.35)))*uWave; rough = .05 + flake*.2;
 		alpha = mix(.97,.86,edge*.7);`,
 		{ clearcoat: 0.4, clearcoatRoughness: 0.03, transparent: true, roughness: 0.06, specularIntensity: 0.45 },
 		{
@@ -142,8 +142,9 @@ export function createMaterials(renderer, { mobile = false } = {}) {
 			uOil: { value: new THREE.Color('#e79a34') },
 			uFlake: { value: new THREE.Color('#8f1a08') },
 			uSpice: { value: 0.35 },
+			uWave: { value: 1 }, // how much the surface ripples: seen from low down, ripples finer than a pixel turn to noise
 		},
-		'uniform float uT,uR,uSpice; uniform vec3 uDeep,uShal,uOil,uFlake;'
+		'uniform float uT,uR,uSpice,uWave; uniform vec3 uDeep,uShal,uOil,uFlake;'
 	);
 
 	M.noodle = surface(
@@ -272,6 +273,26 @@ export function createMaterials(renderer, { mobile = false } = {}) {
 		{ uIn: { value: 0.5 } },
 		'uniform float uIn;'
 	);
+
+	// Ivory crackle glaze, broken once and mended with gold: kintsugi. The foot is left as bare clay.
+	M.kin = surface(
+		'kin',
+		`float t = uv.y, a = atan(p.z, p.x), out1 = step(t, uIn); vec4 d = det(p, n, 1.2); float f = fbm(p*3.4);
+		vec2 q = p.xz*1.05 + .16*vec2(vn(p*3.1), vn(p*3.1+9.)) + 3.7; vec3 v = voro(q);
+		float gap = v.y - v.x, some = smoothstep(.36,.42, vn(vec3(p.xz*.9, 4.))), w = .020 + .016*vn(p*7.);
+		float gold = smoothstep(w, w*.55, gap)*some;
+		vec3 c2 = voro(vec2(a*5.2, length(p.xz)*7. + p.y*4.)); float crack = smoothstep(.030,.0, c2.y-c2.x);
+		col = mix(S(.89,.84,.73), S(.96,.93,.85), f*1.3); col = mix(col, S(.66,.55,.40), crack*.34);
+		float lip = smoothstep(.035,.012, abs(t-uIn)); col = mix(col, S(.38,.20,.09), lip*.85);
+		float clay = smoothstep(.235,.215, t + .010*vn(p*22.))*out1; col = mix(col, S(.40,.20,.11)*(.75+.5*d.w), clay);
+		gold *= 1.-clay; col = mix(col, S(.98,.70,.30), gold); metal = gold; rough = mix(mix(.17,.75,clay), .26, gold);
+		emi = S(.95,.60,.20)*gold*.10; h = gold*.0025 + f*.004; gN = d.xyz*mix(.05,.4,clay); gCoat = 1.-clay; gSss = S(.95,.85,.68)*.10*(1.-gold);`,
+		{ clearcoat: 1, clearcoatRoughness: 0.06, side: THREE.DoubleSide },
+		{ uIn: { value: 0.5 } },
+		'uniform float uIn;'
+	);
+	// Bamboo shoot, braised until it takes the colour of the broth.
+	M.menma = surface('menma', `vec4 d = det(p, n, 1.8); float g = vn(vec3(p.x*2., p.y*26., p.z*26.)); col = mix(S(.55,.30,.10), S(.86,.62,.30), g*.6+d.w*.45); gN = d.xyz*.3; rough=.3; gCoat=.6; gSss = S(.9,.6,.25)*.35;`, { detail: 'fibre', clearcoat: 0.8, clearcoatRoughness: 0.15 });
 
 	M.stone = surface(
 		'stone',

@@ -41,26 +41,3 @@ window.to = async (sel, k = 0, sec = 4, off = 0) => {
 /** Loads a size and rides to each stop, returning quickly so the caller can take a picture between. */
 window.spill = () => { const d = f.contentDocument.documentElement; return d.scrollWidth - d.clientWidth; };
 </script>
-<script>
-/** Drives the drift bowl: aims at each waiting topping in turn, then returns what it caught. */
-window.drive = async (sec = 6) => {
-	const T = f.contentWindow.__td, D = T.S.drift, v = T.engine.views.find((x) => x.canvas.dataset.view === 'drift');
-	D.live = true;
-	for (let i = 0; i < sec * 60; i++) {
-		const t = v.aim?.();
-		if (t) (D.x = t.x), (D.y = t.y);
-		T.engine.t += 0.0167;
-		v.update(0.0167, T.engine.t, v.w / v.h);
-	}
-	T.engine.draw(v);
-	await nap(200);
-	return [D.got.slice(), Math.round(D.metres)];
-};
-</script>
-<script>
-/** Leaves the bowl idling for a minute at each shape of screen; the smallest gap to a topping must stay above 0. */
-window.idle = (shapes = [2.4, 1.78, 1.5, 1.33, 1, 0.86, 0.75, 0.6]) => {
-	const v = f.contentWindow.__td.engine.views.find((x) => x.canvas.dataset.view === 'drift');
-	return shapes.map((a) => { let m = 9; for (let i = 0; i < 3600; i++) { v.update(0.0167, i / 60, a); m = Math.min(m, v.gap()); } return [a, +m.toFixed(2)]; });
-};
-</script>

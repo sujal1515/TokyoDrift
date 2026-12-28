@@ -154,16 +154,15 @@ export const brothRadius = (y) => {
 };
 
 const nests = new Map();
-function nest(seed, bundles, per) {
-	const id = `${seed}/${bundles}/${per}`;
-	if (!nests.has(id)) nests.set(id, makeNest(seed, bundles, per));
+function nest(seed, bundles, per, rings = 66, sides = 5) {
+	const id = `${seed}/${bundles}/${per}/${rings}/${sides}`;
+	if (!nests.has(id)) nests.set(id, makeNest(seed, bundles, per, rings, sides));
 	return nests.get(id);
 }
-function makeNest(seed, bundles, per) {
+function makeNest(seed, bundles, per, rings, sides) {
 	const r = rng(seed);
-	const rings = 66;
 	const fat = per > 12 ? 0.0225 : 0.027;
-	const tubes = new Tubes(bundles * per, rings, fat, 5);
+	const tubes = new Tubes(bundles * per, rings, fat, sides);
 	const path = new Float32Array(rings * 3);
 	let s = 0;
 	for (let b = 0; b < bundles; b++) {
@@ -289,10 +288,11 @@ function spoon(M) {
 }
 
 /** The full bowl. `parts` are separate so they can fall in one by one. */
-export function ramen(M, { mobile = false, spoonOn = true, lite = false } = {}) {
+/** `far` (0 to 2) thins out what cannot be made out when the bowl is one small dish among many. */
+export function ramen(M, { mobile = false, spoonOn = true, lite = false, far = 0 } = {}) {
 	const group = new THREE.Group(), parts = {};
 	const add = (k, o) => ((parts[k] = o), group.add(o), o);
-	add('bowl', mesh(lite ? lathe(BOWL, 56, 44) : lathe(BOWL, 108, 64), M.bowl));
+	add('bowl', mesh(lite || far ? lathe(BOWL, 56, far > 1 ? 30 : 44) : lathe(BOWL, 108, 64), M.bowl));
 
 	const bg = new THREE.CircleGeometry(1, 96);
 	bg.rotateX(-Math.PI / 2);
@@ -301,7 +301,7 @@ export function ramen(M, { mobile = false, spoonOn = true, lite = false } = {}) 
 	broth.scale.set(brothRadius(BROTH_Y), 1, brothRadius(BROTH_Y));
 	broth.renderOrder = 2;
 
-	add('noodles', mesh(lite ? nest(11, 4, 11) : mobile ? nest(11, 9, 11) : nest(11, 11, 13), M.noodle));
+	add('noodles', mesh(far ? nest(11, 8, 11, far > 1 ? 34 : 48, far > 1 ? 4 : 5) : lite ? nest(11, 4, 11) : mobile ? nest(11, 9, 11) : nest(11, 11, 13), M.noodle));
 
 	const meat = add('chashu', new THREE.Group());
 	[[0.5, 0.735, 0.3, 0.16, 0.2, -0.24], [0.2, 0.745, 0.62, 0.22, 1.3, -0.1], [0.66, 0.735, -0.1, 0.1, 2.5, -0.3]].forEach(([x, y, z, rx, ry, rz], i) => {
@@ -334,7 +334,7 @@ export function ramen(M, { mobile = false, spoonOn = true, lite = false } = {}) 
 
 	const r = rng(5);
 	const N = lite ? 22 : mobile ? 56 : 90;
-	const negi = add('negi', instances(negiGeo(11, 7), M.negi, N, (d, i) => {
+	const negi = add('negi', instances(far ? negiGeo(8, far > 1 ? 4 : 5) : negiGeo(11, 7), M.negi, N, (d, i) => {
 		const cluster = i < N * 0.72;
 		const a = r() * 6.28, q = Math.sqrt(r()) * (cluster ? 0.28 : 0.82);
 		const x = (cluster ? 0.02 : 0) + Math.cos(a) * q, z = (cluster ? 0.02 : 0) + Math.sin(a) * q;
@@ -465,7 +465,7 @@ const curve = (u) => 0.2 * u * u - 0.07;
  */
 export function gyozaGeometry(lite = false) {
 	if (gyozaGeo[lite]) return gyozaGeo[lite];
-	const nu = lite ? 110 : 220, side = lite ? 20 : 36, foot = lite ? 6 : 10, nv = side * 2 + foot, pos = [], idx = [];
+	const nu = lite > 1 ? 66 : lite ? 110 : 220, side = lite > 1 ? 12 : lite ? 20 : 36, foot = lite > 1 ? 3 : lite ? 6 : 10, nv = side * 2 + foot, pos = [], idx = [];
 	/** The cloth between two folds: a long soft rise, then it tucks under the next one. */
 	const cloth = (k) => {
 		let i = 0;
@@ -581,14 +581,15 @@ export function gyozaPlate(M) {
 /* ----------------------------------------------------------------- karaage */
 const nuggets = [];
 /** Torn thigh pieces under a thick starch batter that has set in chipped terraces. */
-function nuggetGeometry(k) {
+function nuggetGeometry(k, fine = 27) {
+	const id = `${k}/${fine}`;
 	const step = (x, n) => {
 		const k = x * n, i = Math.floor(k);
 		return (i + smooth(range(k - i, 0.35, 1))) / n;
 	};
-	if (nuggets[k]) return nuggets[k];
+	if (nuggets[id]) return nuggets[id];
 	{
-		let q = new THREE.IcosahedronGeometry(0.34, 27);
+		let q = new THREE.IcosahedronGeometry(0.34, fine);
 		q.deleteAttribute('normal');
 		q.deleteAttribute('uv');
 		q = mergeVertices(q, 1e-4);
@@ -602,17 +603,18 @@ function nuggetGeometry(k) {
 			p.setXYZ(i, v.x * 1.18, v.y * 0.84, v.z);
 		}
 		q.computeVertexNormals();
-		return (nuggets[k] = q);
+		return (nuggets[id] = q);
 	}
 }
 
-export function karaageBowl(M) {
+const FINE = [27, 17, 11]; // how finely the batter is cut, by distance
+export function karaageBowl(M, far = 0) {
 	const g = new THREE.Group(), pieces = [];
-	g.add(mesh(lathe([[0, 0.04], [0.5, 0.02], [0.55, 0.0], [0.6, 0.06], [1.05, 0.22], [1.42, 0.5], [1.44, 0.53], [1.4, 0.53], [1.02, 0.29], [0.55, 0.15], [0, 0.13]], 110, 70), M.stone));
+	g.add(mesh(lathe([[0, 0.04], [0.5, 0.02], [0.55, 0.0], [0.6, 0.06], [1.05, 0.22], [1.42, 0.5], [1.44, 0.53], [1.4, 0.53], [1.02, 0.29], [0.55, 0.15], [0, 0.13]], far ? 64 : 110, far ? 40 : 70), M.stone));
 	const r = rng(8);
 	const spots = [[-0.6, 0.62, 0.25], [0, 0.58, 0.55], [0.6, 0.62, 0.2], [-0.32, 0.6, -0.42], [0.35, 0.6, -0.45], [0.02, 0.6, 0.02], [-0.3, 0.98, 0.12], [0.32, 0.98, 0.02], [0.0, 0.98, -0.28], [0.03, 1.3, 0.0]];
 	spots.forEach(([x, y, z], i) => {
-		const c = mesh(nuggetGeometry(i % 4), M.karaage);
+		const c = mesh(nuggetGeometry(i % 4, FINE[far]), M.karaage);
 		c.position.set(x, y, z);
 		c.rotation.set(r() * 6, r() * 6, r() * 6);
 		c.scale.setScalar(0.96 + r() * 0.2);
@@ -628,7 +630,7 @@ export function karaageBowl(M) {
 		pieces.push(l);
 	}
 	const r2 = rng(17);
-	g.add(instances(negiGeo(12, 8), M.negi, 34, (d) => {
+	g.add(instances(far ? negiGeo(8, 4) : negiGeo(12, 8), M.negi, 34, (d) => {
 		const a = r2() * 6.28, q = r2() * 0.62;
 		d.position.set(Math.cos(a) * q, 1.58 - q * 0.75 + r2() * 0.04, Math.sin(a) * q);
 		d.rotation.set(r2() * 3, r2() * 3, r2() * 3);
@@ -643,9 +645,9 @@ export function makiPiece(M, lite = false, kind = 'ebi') {
 	const g = new THREE.Group();
 	const R = 0.36, H = 0.4;
 	const core = mesh(new THREE.CylinderGeometry(R - 0.02, R - 0.02, H - 0.03, 40), M.riceCore);
-	const grain = new THREE.SphereGeometry(1, lite ? 5 : 6, 4).scale(0.0185, 0.042, 0.017);
+	const grain = new THREE.SphereGeometry(1, lite ? 5 : 6, lite > 1 ? 3 : 4).scale(...(lite > 1 ? [0.023, 0.05, 0.02] : [0.0185, 0.042, 0.017]));
 	const r = rng(21);
-	const N = lite ? 620 : 960, side = lite ? 400 : 660, up = new V3(), out = new V3(), axis = new V3(), basis = new THREE.Matrix4();
+	const N = lite > 1 ? 400 : lite ? 620 : 960, side = lite > 1 ? 260 : lite ? 400 : 660, up = new V3(), out = new V3(), axis = new V3(), basis = new THREE.Matrix4();
 	const rice = instances(grain, M.rice, N, (d, i) => {
 		const a = r() * 6.28, spin = r() * 6.28;
 		if (i < side) out.set(Math.cos(a), 0, Math.sin(a));
@@ -961,6 +963,138 @@ export function loose(M, kind, lite = false) {
 }
 export function miniBowl(M) {
 	return ramen(M, { mobile: true, spoonOn: false, lite: true }).group;
+}
+
+/* ---------------------------------------------- the room's own bowl: wide, flared, mended with gold */
+const KIN = [
+	[0, 0.06], [0.34, 0.06], [0.39, 0.0], [0.43, 0.02], [0.45, 0.13], [0.6, 0.2], [0.95, 0.47], [1.24, 0.79], [1.35, 0.95], [1.362, 0.972],
+	[1.335, 0.968], [1.21, 0.8], [0.92, 0.52], [0.58, 0.28], [0.3, 0.2], [0, 0.19],
+];
+/** Noodles combed straight and folded over once, the way they are laid in a wide bowl. */
+function combed(strands, layers) {
+	const rings = 46, tubes = new Tubes(strands * layers, rings, 0.0255, 6), path = new Float32Array(rings * 3), r = rng(23);
+	for (let l = 0, s = 0; l < layers; l++)
+		for (let k = 0; k < strands; k++, s++) {
+			const u = (k / (strands - 1)) * 2 - 1, ph = r() * 6.28, jit = (r() - 0.5) * 0.03, half = 0.96 * Math.sqrt(1 - u * u * 0.5);
+			for (let j = 0; j < rings; j++) {
+				const t = (j / (rings - 1)) * 2 - 1, x = t * half, bow = 0.2 * Math.cos(t * 1.7 + 0.3) - 0.08;
+				path[j * 3] = x;
+				path[j * 3 + 1] = 0.6 + l * 0.043 + 0.15 * (1 - t * t) * (1 - u * u * 0.55) + 0.03 * Math.sin(t * 5 + u * 3 + l) + 0.006 * Math.sin(t * 24 + ph) - 0.12 * Math.abs(t) ** 7;
+				path[j * 3 + 2] = u * 0.5 * (1 - 0.16 * t * t) + bow + jit + 0.012 * Math.sin(t * 8 + ph) + (l % 2 ? 0.016 : 0);
+			}
+			tubes.set(s, path);
+		}
+	return tubes.geometry;
+}
+/** Chilli cut into threads, piled loosely. */
+function threads(n) {
+	const rings = 26, tubes = new Tubes(n, rings, 0.0062, 4), path = new Float32Array(rings * 3), r = rng(41);
+	for (let s = 0; s < n; s++) {
+		const a = r() * 6.28, cx = (r() - 0.5) * 0.14, cz = (r() - 0.5) * 0.14, len = 0.2 + r() * 0.16, k = 2 + r() * 3, up = r() * 0.14, ph = r() * 6.28;
+		for (let j = 0; j < rings; j++) {
+			const t = (j / (rings - 1)) * 2 - 1, b = a + Math.sin(t * k + ph) * 0.7;
+			path[j * 3] = cx + Math.cos(b) * t * len;
+			path[j * 3 + 1] = up + 0.13 * (1 - t * t) + 0.03 * Math.sin(t * 7 + ph);
+			path[j * 3 + 2] = cz + Math.sin(b) * t * len;
+		}
+		tubes.set(s, path);
+	}
+	return tubes.geometry;
+}
+export function kintsugi(M, { lite = false, broth = M.broth } = {}) {
+	const g = new THREE.Group(), add = (o, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) => (o.position.set(x, y, z), o.rotation.set(rx, ry, rz), o.scale.multiplyScalar(s), g.add(o), o);
+	add(mesh(lathe(KIN, lite ? 84 : 132, lite ? 56 : 84), M.kin));
+	const soup = mesh(new THREE.CircleGeometry(1, 96).rotateX(-Math.PI / 2), broth, false);
+	soup.scale.set(1.085, 1, 1.085);
+	soup.renderOrder = 2;
+	add(soup, 0, 0.665);
+	add(mesh(combed(lite ? 24 : 32, lite ? 2 : 3), M.noodle), 0.02, 0.02, 0.1, 0, 0.5, 0);
+	// Clockwise from the back: seaweed, pork, bamboo shoots, egg, fishcake, mushroom.
+	[[-0.28, 1.12, -0.86, -0.3, 0.32, 0.16], [0.06, 1.17, -0.9, -0.26, 0.02, -0.02], [0.4, 1.12, -0.83, -0.3, -0.3, -0.2]].forEach((q) => add(noriSheet(M, 0.62, 0.9), ...q));
+	[[0.72, 0.8, -0.28, 0.12, 0.3, -0.26], [0.78, 0.815, 0.08, 0.02, 1.5, -0.3], [0.62, 0.83, 0.42, 0.2, 2.6, -0.26]].forEach((q, i) => add(chashu(M, 5 + i * 3.3), ...q, 0.74));
+	for (let i = 0; i < 5; i++) add(mesh(new RoundedBoxGeometry(0.56, 0.06, 0.13, 3, 0.022), M.menma), 0.2 + i * 0.035, 0.8 + (i % 2) * 0.055, 0.72 + (i - 2) * 0.062, 0.12, -0.32 + i * 0.1, 0.04 * (i - 2));
+	add(eggHalf(M), -0.42, 0.9, 0.62, 0.3, 0.35, 0.12, 0.72);
+	add(eggHalf(M), -0.8, 0.88, 0.2, 0.14, 1.2, 0.3, 0.72);
+	add(naruto(M), -0.82, 0.96, -0.3, 0.75, 1.0, 0.1, 0.64);
+	add(naruto(M), -0.58, 0.95, -0.58, 0.85, 0.55, 0.1, 0.64);
+	add(shiitake(M), 0.3, 0.86, -0.42, -0.1, 0.4, -0.12, 0.92);
+	const r = rng(15), n = lite ? 30 : 58;
+	add(instances(negiGeo(11, 7), M.negi, n, (d, i) => {
+		const heap = i < n * 0.8, a = r() * 6.28, q = Math.sqrt(r()) * (heap ? 0.23 : 0.75);
+		d.position.set(-0.06 + Math.cos(a) * q, heap ? 0.93 + 0.13 * (1 - q / 0.23) * r() : 0.8 + 0.05 * r(), 0.02 + Math.sin(a) * q);
+		d.rotation.set((r() - 0.5) * 1.8, r() * 3, (r() - 0.5) * 1.8);
+		d.scale.setScalar(0.6 + r() * 0.45);
+	}));
+	const red = new THREE.MeshStandardMaterial({ color: '#b3170c', roughness: 0.5, emissive: '#3a0502' });
+	add(mesh(threads(lite ? 20 : 34), red, false), -0.06, 1.02, 0.02);
+	return g;
+}
+
+/* ------------------------------------------------------- round plates for the turning table */
+const DISC = [[0, 0.05], [0.7, 0.045], [0.74, 0.0], [0.8, 0.02], [0.84, 0.07], [1.06, 0.13], [1.2, 0.235], [1.215, 0.255], [1.195, 0.262], [1.05, 0.185], [0.86, 0.125], [0.5, 0.11], [0, 0.11]];
+export const disc = (M, mat) => mesh(lathe(DISC, 96, 60), mat);
+/** Dumplings set in a ring round their sauce. */
+export function gyozaRound(M, lite = false) {
+	const g = new THREE.Group();
+	g.add(disc(M, M.stone));
+	for (let i = 0; i < 5; i++) {
+		const z = gyoza(M, false, lite), a = (i / 5) * 6.2832;
+		z.position.set(Math.cos(a) * 0.62, 0.11, Math.sin(a) * 0.62);
+		z.rotation.y = -a + Math.PI / 2 + 0.55;
+		z.scale.setScalar(0.92);
+		g.add(z);
+	}
+	const s = sauceBowl(M, 0.24);
+	s.position.y = 0.11;
+	g.add(s);
+	return g;
+}
+export function makiRound(M, lite = false) {
+	const g = new THREE.Group();
+	g.add(disc(M, M.celadon));
+	for (let i = 0; i < 6; i++) {
+		const m = makiPiece(M, lite, ['ebi', 'yasai'][i % 2]), a = i * 1.2566;
+		m.position.set(i ? Math.cos(a) * 0.68 : 0, 0.32, i ? Math.sin(a) * 0.68 : 0);
+		m.rotation.y = i * 1.7;
+		m.scale.setScalar(0.86);
+		g.add(m);
+	}
+	return g;
+}
+/** A bit of everything, for sharing. */
+export function platter(M, lite = false) {
+	const g = new THREE.Group(), put = (o, x, y, z, ry = 0, s = 1) => (o.position.set(x, y, z), (o.rotation.y = ry), o.scale.setScalar(s), g.add(o));
+	g.add(disc(M, M.kin));
+	put(gyoza(M, false, lite), -0.5, 0.11, 0.36, 0.5, 0.95);
+	put(gyoza(M, false, lite), -0.6, 0.11, -0.22, 0.3, 0.95);
+	put(makiPiece(M, lite, 'yasai'), 0.36, 0.31, 0.56, 1, 0.85);
+	put(makiPiece(M, lite, 'yasai'), 0.76, 0.31, 0.1, 2, 0.85);
+	[[0.16, 0.36, -0.6], [0.66, 0.36, -0.5], [0.4, 0.66, -0.52]].forEach(([x, y, z], i) => {
+		const c = mesh(nuggetGeometry(i, FINE[+lite]), M.karaage);
+		c.rotation.set(i, i * 2, 0);
+		put(c, x, y, z, i * 2, 0.92);
+	});
+	put(eggHalf(M), 0.02, 0.27, 0.02, 0.4, 0.78);
+	return g;
+}
+/** The table itself: a thick lacquered wheel on a low foot. `top` is the painted face, which changes colour. */
+export function turntable(M, R) {
+	const g = new THREE.Group(), top = new THREE.MeshPhysicalMaterial({ color: '#f3b700', roughness: 0.6, envMapIntensity: 0.55, clearcoat: 0.18, clearcoatRoughness: 0.4 });
+	const face = mesh(new THREE.CircleGeometry(R - 0.17, 128).rotateX(-Math.PI / 2), top, false);
+	const rim = mesh(lathe([[0, -0.44], [R - 0.7, -0.44], [R - 0.2, -0.4], [R - 0.02, -0.27], [R + 0.03, -0.12], [R, 0.02], [R - 0.07, 0.07], [R - 0.14, 0.06], [R - 0.17, 0.0], [R - 0.19, -0.05]], 160, 60), M.lacquer);
+	const gold = new THREE.MeshStandardMaterial({ color: '#e8b04a', metalness: 1, roughness: 0.26 }), ring = (r, w) => {
+		const o = mesh(new THREE.RingGeometry(r, r + w, 160).rotateX(-Math.PI / 2), gold, false);
+		o.position.y = 0.004;
+		return o;
+	};
+	const foot = mesh(new THREE.CylinderGeometry(R * 0.42, R * 0.5, 0.36, 96), M.lacquer);
+	foot.position.y = -0.6;
+	// A slice of narutomaki in the middle, as on the menu button.
+	const hub = mesh(lathe([[0, 0.12], [0.86, 0.12], [0.94, 0.1], [0.98, 0.05], [1.0, 0]], 96, 24), M.lacquer), eye = naruto(M);
+	eye.scale.setScalar(1.9);
+	eye.position.y = 0.23;
+	g.add(rim, face, ring(R - 0.36, 0.025), ring(1.12, 0.025), foot, hub, eye);
+	return { group: g, top };
 }
 
 /* ------------------------------------------------- dishes for the menu book: black plates, seen from above */

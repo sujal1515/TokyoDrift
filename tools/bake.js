@@ -329,13 +329,11 @@ window.bake = async (name, n = 96) => {
 		s.key.shadow.map?.dispose();
 		return `${name} ${kb}KB ${Math.round(performance.now() - t)}ms`;
 	}
-	// Seen from a seat: a hot bowl on the near table, the guitar wall beyond. One wide picture, one tall one for phones.
+	// Seen from a seat: the near table left clear for the bowl that floats over it (gl/serve.js), the guitar wall beyond. One wide picture, one tall one for phones.
 	const s = room({ M, mobile: false, noir: env }), out = [];
 	s.update(1, 0.4, 1.6, { p: { room: 0.36 }, lights: true, mx: 0, my: 0 });
 	s.scene.environmentIntensity = 0.2;
-	const bowl = X.ramen(M, {}).group, table = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.07, 96), M.tableWarm);
-	bowl.scale.setScalar(0.3);
-	bowl.traverse((o) => o.isMesh && (o.castShadow = o.receiveShadow = true));
+	const table = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.07, 96), M.tableWarm);
 	table.receiveShadow = true;
 	const lamp = new THREE.SpotLight('#ffd9ae', 26, 9, 0.42, 0.75, 1.7), back = new THREE.SpotLight('#ff8a4a', 22, 9, 0.5, 0.8, 1.7);
 	lamp.castShadow = true;
@@ -343,13 +341,11 @@ window.bake = async (name, n = 96) => {
 	lamp.shadow.bias = -0.0004;
 	lamp.shadow.normalBias = 0.01;
 	lamp.shadow.radius = 6;
-	s.scene.add(bowl, table, lamp, lamp.target, back, back.target);
+	s.scene.add(table, lamp, lamp.target, back, back.target);
 	for (const [name, w, h, fov, cam, look, at] of [
 		['room', 1920, 1080, 40, [0.1, 2.0, 4.3], [0.1, 1.86, -5.4], [1.0, 1.1, 1.7]],
 		['room-tall', 900, 1800, 60, [0.0, 2.2, 4.6], [0.0, 1.9, -5.4], [0.0, 1.0, 2.35]],
 	]) {
-		bowl.position.set(at[0], at[1] + 0.036, at[2]);
-		bowl.rotation.y = -0.35;
 		table.position.set(at[0], at[1], at[2]);
 		lamp.position.set(at[0] - 0.9, at[1] + 3.1, at[2] + 1.2);
 		lamp.target.position.set(...at);

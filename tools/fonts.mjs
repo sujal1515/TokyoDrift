@@ -1,7 +1,7 @@
 // Writes src/fonts.css with only the font slices this page's text needs.
 // Run `npm run fonts` after adding new Japanese text.
 import { readFileSync, writeFileSync } from 'node:fs';
-const text = ['index.html', 'src/main.js', 'src/tokyo.js', 'src/gl/views.js', 'src/gl/drift.js', 'src/passage.js', 'src/menu.js', 'src/byobu.js', 'tools/visit.js', 'tools/lantern.js'].map((f) => readFileSync(f, 'utf8')).join('');
+const text = ['index.html', 'src/main.js', 'src/tokyo.js', 'src/gl/views.js', 'src/passage.js', 'src/menu.js', 'src/byobu.js', 'tools/visit.js', 'tools/lantern.js'].map((f) => readFileSync(f, 'utf8')).join('');
 const need = [...new Set(text)].map((c) => c.codePointAt(0));
 const SHEETS = ['londrina-solid/900.css', 'potta-one/index.css', 'line-seed-jp/400.css', 'line-seed-jp/700.css', 'line-seed-jp/800.css', 'reggae-one/index.css'];
 // Fine-tunes how large a face is drawn, so every size in the stylesheets stays honest.
