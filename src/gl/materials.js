@@ -124,12 +124,12 @@ export function createMaterials(renderer, { mobile = false } = {}) {
 			float sc = i==0 ? 3.2 : (i==1 ? 6.5 : 13.);
 			vec3 v = voro(q*sc + float(i)*17.3);
 			float R = .12 + .34*v.z;
-			float m = smoothstep(R, R-.04, v.x) * step(.52, v.z);
+			float m = smoothstep(R+gPx*sc, R-.05-gPx*sc, v.x) * step(.52, v.z);
 			oil = max(oil, m*(.55+.45*smoothstep(R*.5,R,v.x)));
 			dome += m*sqrt(max(0., 1.-pow(v.x/R,2.)))*(.022/sc*5.);
 		}
 		col = mix(col, uOil, oil*.34);
-		float flake = smoothstep(.83,.86, vn(vec3(q*40.,3.))) * smoothstep(.46,.6,cloud+.1);
+		float fine = smoothstep(.0105,.0035,gPx), soft = gPx*30.; float flake = smoothstep(.80-soft*.4,.87+soft*.4, vn(vec3(q*34.,3.))) * smoothstep(.46,.6,cloud+.1)*mix(.45,1.,fine);
 		col = mix(col, uFlake, flake*uSpice);
 		h = (dome + .006*vn(vec3(q*4.,uT*.35)))*uWave; rough = .05 + flake*.2;
 		alpha = mix(.97,.86,edge*.7);`,
@@ -162,14 +162,14 @@ export function createMaterials(renderer, { mobile = false } = {}) {
 		'egg',
 		`float z = p.z/.52, r = length(vec2(p.x/(.40*(1.-.12*z)), z)), cut = step(.5, n.y)*step(-.03, p.y), w = fbm(p*7.), w2 = fbm(p*19.+3.);
 		vec3 outer = mix(S(.86,.67,.45), S(.68,.44,.24), smoothstep(.25,.75,w)*.8); outer *= .94+.12*w2;
-		vec3 white = mix(S(.975,.945,.89), S(.80,.56,.33), smoothstep(.925,1.,r + .02*w2));
+		vec3 white = mix(S(.965,.93,.87), S(.90,.80,.66), smoothstep(.78,.97,r + .10*(w-.45))*.7); white = mix(white, S(.74,.48,.26), smoothstep(.925,1.,r + .03*w2));
 		white = mix(white, S(.95,.86,.70), smoothstep(.70,.58,r)*.6);
-		float yr = .595 + .02*sin(atan(p.x,p.z)*2.+1.) + .035*(w-.45), y = smoothstep(yr+.008, yr-.014, r), jam = smoothstep(.50,.06, r + .05*(w-.45));
-		vec3 yolk = mix(S(.985,.70,.16), S(.95,.45,.035), jam); yolk = mix(S(.93,.60,.20), yolk, smoothstep(yr,yr-.05,r));
+		float yr = .595 + .02*sin(atan(p.x,p.z)*2.+1.) + .035*(w-.45), y = smoothstep(yr+.008, yr-.014, r), jam = smoothstep(.57,.36, r + .10*(w-.45) + .03*(w2-.45));
+		vec3 yolk = mix(S(.98,.71,.20), mix(S(.965,.52,.055), S(.90,.36,.03), w2*.9), jam); yolk = mix(S(.93,.60,.20), yolk, smoothstep(yr,yr-.05,r));
 		col = mix(outer, mix(white, yolk, y), cut);
 		vec4 d = det(p, n, mix(2.2, 3.2, y)); gN = d.xyz*mix(.16, mix(.10,.05+.22*(1.-jam),y), cut);
-		rough = mix(.30, mix(.34, mix(.40,.10,jam), y), cut); h = cut*y*(1.-jam)*.004*w2;
-		gCoat = mix(.8, mix(.30, .2+.5*jam, y), cut);
+		rough = mix(.30, mix(.34, mix(.40,.22,jam), y), cut); h = cut*y*(1.-jam)*.004*w2;
+		gCoat = mix(.8, mix(.30, .14+.2*jam, y), cut);
 		gSss = mix(S(.86,.52,.27)*.5, mix(S(.95,.74,.52)*.45, S(1.,.42,.04)*.55, y), cut); gThin = S(.95,.70,.45)*.10;`,
 		{ clearcoat: 0.8, clearcoatRoughness: 0.09, side: THREE.DoubleSide }
 	);
@@ -177,7 +177,7 @@ export function createMaterials(renderer, { mobile = false } = {}) {
 	// Rolled pork belly: pink-brown meat, translucent fat, dark glazed edge.
 	M.chashu = surface(
 		'chashu',
-		`float r = length(p.xz*vec2(1.,1.16))*2., a = atan(p.z,p.x), face = smoothstep(.55,.85,abs(n.y));
+		`seed = fract(seed + uv.x); float r = length(p.xz*vec2(1.,1.16))*2., a = atan(p.z,p.x) + seed*6.2832, face = smoothstep(.55,.85,abs(n.y));
 		float wob = fbm(vec3(p.xz*2.2, seed*20.)), fine = fbm(vec3(p.xz*11., 4.+seed*9.)), tiny = fbm(vec3(p.xz*34., 1.+seed*5.));
 		float layer = r*2.2 + a*.15915 + wob*1.0, band = abs(fract(layer)-.5), thick = .335 + .13*vn(vec3(p.xz*3.,seed*7.+2.));
 		float fat = smoothstep(thick-.035, thick+.055, band + .045*(fine-.45)) * smoothstep(.12,.34,r);
@@ -267,7 +267,7 @@ export function createMaterials(renderer, { mobile = false } = {}) {
 		col = mix(base, pale, run*.75);
 		vec3 crackle = voro(p.xz*9.); float cr = smoothstep(.035,.0,crackle.y-crackle.x);
 		col = mix(col, col*.72, cr*.5*inside);
-		float brown = smoothstep(.052,.018,rimd + (st-.5)*.03);
+		float brown = smoothstep(.052,.018,rimd + (st-.5)*.03)*mix(.45,1.,smoothstep(.009,.004,gPx));
 		col = mix(col, S(.23,.13,.07), brown); rough = .16 + brown*.25; h = f*.005; vec4 dd = det(p, n, 1.4); gN = dd.xyz*.05;`,
 		{ clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide },
 		{ uIn: { value: 0.5 } },
@@ -280,10 +280,10 @@ export function createMaterials(renderer, { mobile = false } = {}) {
 		`float t = uv.y, a = atan(p.z, p.x), out1 = step(t, uIn); vec4 d = det(p, n, 1.2); float f = fbm(p*3.4);
 		vec2 q = p.xz*1.05 + .16*vec2(vn(p*3.1), vn(p*3.1+9.)) + 3.7; vec3 v = voro(q);
 		float gap = v.y - v.x, some = smoothstep(.36,.42, vn(vec3(p.xz*.9, 4.))), w = .020 + .016*vn(p*7.);
-		float gold = smoothstep(w, w*.55, gap)*some;
+		float pw = gPx*1.1, gold = smoothstep(w+pw, w*.55-pw*.3, gap)*some*(1. - out1*smoothstep(.34,.27,t));
 		vec3 c2 = voro(vec2(a*5.2, length(p.xz)*7. + p.y*4.)); float crack = smoothstep(.030,.0, c2.y-c2.x);
 		col = mix(S(.89,.84,.73), S(.96,.93,.85), f*1.3); col = mix(col, S(.66,.55,.40), crack*.34);
-		float lip = smoothstep(.035,.012, abs(t-uIn)); col = mix(col, S(.38,.20,.09), lip*.85);
+		float lip = smoothstep(.035,.012, abs(t-uIn)); col = mix(col, S(.62,.43,.26), lip*.6);
 		float clay = smoothstep(.235,.215, t + .010*vn(p*22.))*out1; col = mix(col, S(.40,.20,.11)*(.75+.5*d.w), clay);
 		gold *= 1.-clay; col = mix(col, S(.98,.70,.30), gold); metal = gold; rough = mix(mix(.17,.75,clay), .26, gold);
 		emi = S(.95,.60,.20)*gold*.10; h = gold*.0025 + f*.004; gN = d.xyz*mix(.05,.4,clay); gCoat = 1.-clay; gSss = S(.95,.85,.68)*.10*(1.-gold);`,
@@ -353,8 +353,8 @@ export function createMaterials(renderer, { mobile = false } = {}) {
 
 	M.soy = surface(
 		'soy',
-		`vec3 v = voro(p.xz*13.), w = voro(p.zx*21.+4.); float fl = step(.70,w.z)*smoothstep(.34,.20,w.x+.10*(vn(p*60.)-.5)), R = .08+.26*v.z, oil = smoothstep(R,R-.03,v.x)*step(.52,v.z), edge = smoothstep(.27,.37,length(p.xz));
-		col = mix(S(.085,.026,.012), S(.34,.11,.025), edge); col = mix(col, S(.72,.24,.035), oil*.62); col = mix(col, S(.62,.10,.03), fl*.75);
+		`vec3 v = voro(p.xz*13.), w = voro(p.zx*21.+4.); float fl = step(.86,w.z)*smoothstep(.30,.14,w.x+.16*(vn(p*60.)-.5)), R = .08+.26*v.z, oil = smoothstep(R,R-.03,v.x)*step(.52,v.z), edge = smoothstep(.27,.37,length(p.xz));
+		col = mix(S(.085,.026,.012), S(.34,.11,.025), edge); col = mix(col, S(.72,.24,.035), oil*.22); col = mix(col, S(.50,.12,.04), fl*.6);
 		rough=.05+fl*.25;`,
 		{ clearcoat: 0.22, clearcoatRoughness: 0.04, specularIntensity: 0.4 }
 	);
@@ -465,7 +465,18 @@ export function createMaterials(renderer, { mobile = false } = {}) {
 			diffuseColor.a = clamp(.025 + .34*edge + lum*.6 + streak, 0., .9);
 			#include <opaque_fragment>`);
 	};
-	M.ice = new THREE.MeshPhysicalMaterial({ color: '#f4fbff', roughness: 0.08, transparent: true, opacity: 0.42, clearcoat: 1, clearcoatRoughness: 0.05 });
+	// Ice: clear in the middle, bright along its edges, a little frost inside.
+	M.ice = new THREE.MeshPhysicalMaterial({ color: '#f4fbff', roughness: 0.12, transparent: true, opacity: 1, envMapIntensity: 1.1 });
+	M.ice.customProgramCacheKey = () => 'ice';
+	M.ice.onBeforeCompile = (sh) => {
+		sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvQ = position;');
+		sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ;').replace('#include <opaque_fragment>', `
+			float edge = pow(1. - abs(dot(normalize(vViewPosition), normal)), 1.7), lum = max(totalSpecular.r, max(totalSpecular.g, totalSpecular.b));
+			float frost = smoothstep(.30, .02, length(vQ*vec3(1.,1.5,1.) + .05*sin(vQ.zxy*31.)));
+			outgoingLight = mix(outgoingLight, vec3(.97,1.,1.), .35);
+			diffuseColor.a = clamp(.10 + .42*edge + lum*.7 + frost*.22, 0., .82);
+			#include <opaque_fragment>`);
+	};
 	return M;
 }
 
@@ -479,7 +490,7 @@ export function steam(w, h, strength = 0.22, tint = '#ffe6d2') {
 		fragmentShader: `varying vec2 v; uniform float uT,uK; uniform vec3 uC; ${NOISE}
 			void main(){ vec2 q=v; q.x+=(fbm2(vec3(v*vec2(2.,1.6)-vec2(0.,uT*.16),uT*.07))-.46)*.55*v.y;
 			float n=fbm2(vec3(q.x*4.2,q.y*2.1-uT*.26,uT*.09)); n=smoothstep(.36,.78,n);
-			float m=smoothstep(.5,.08,abs(q.x-.5))*smoothstep(0.,.16,v.y)*smoothstep(1.,.25,v.y);
+			float m=smoothstep(.5,.08,abs(q.x-.5))*smoothstep(.5,.34,abs(v.x-.5))*smoothstep(0.,.16,v.y)*smoothstep(1.,.25,v.y);
 			gl_FragColor=vec4(uC,n*m*uK); }`,
 	});
 	const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);

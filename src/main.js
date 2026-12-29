@@ -31,7 +31,7 @@ const S = {
 	kohi: 'Tiramisu', matcha: 'Strawberry', clink: 0,
 	toss: 0, raining: false, rx: -9999, ry: -9999, rhover: false, rainPoke: 0,
 	spin: { hero: { v: 0, w: 0 }, build: { v: 0, w: 0 }, drinks: { v: 0, w: 0 }, room: { v: 0, w: 0 } },
-	words: { at: 0, hue: '#f3b700' },
+	words: { at: 0, hue: '#f3b700' }, calm,
 };
 
 /* ------------------------------------------------------------- lettering */
@@ -643,7 +643,7 @@ function frame(now) {
 		words8.turn((S.words.at = rest(q)));
 		if (no !== words8.no) {
 			$('[data-word-no]').textContent = (words8.no = no) + 1;
-			saids.forEach((l, i) => l.classList.toggle('on', i === no));
+			saids.forEach((l, i) => (l.classList.toggle('on', i === no), l.classList.toggle('past', i < no)));
 			S.words.hue = getComputedStyle(root).getPropertyValue(`--${HUES[no]}`).trim();
 			$$('[data-leaf]').forEach((b) => (b.disabled = no + +b.dataset.leaf < 0 || no + +b.dataset.leaf > words8.n - 1));
 		}

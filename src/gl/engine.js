@@ -123,11 +123,17 @@ export class Engine {
 			const key = o.material && [].concat(o.material).map((m) => m.uuid).join() + (o.isInstancedMesh ? 'i' : '') + (o.receiveShadow ? 's' : '') + Object.keys(o.geometry.attributes).join();
 			if (key && !seen.has(key)) seen.add(key), meshes.push(o);
 		});
+		// The browser works on several in the background, so a few are always under way; only the starts are spread out.
+		// Behind a scene that is already moving, one at a time: the graphics chip is needed for that.
+		const under = new Set();
 		for (const o of meshes) {
 			await new Promise((f) => setTimeout(f));
 			await this.pause?.();
-			await this.renderer.compileAsync(o, v.camera, v.scene).catch(() => {});
+			const p = this.renderer.compileAsync(o, v.camera, v.scene).catch(() => {}).then(() => under.delete(p));
+			under.add(p);
+			while (under.size >= (!v.on && this.views.some((u) => u.on && u.live) ? 1 : 4)) await Promise.race(under);
 		}
+		await Promise.all(under);
 		await this.pause?.();
 		// Then each is drawn once by itself, unseen, so that its shadow and pictures are ready too.
 		const all = [];
@@ -210,6 +216,36 @@ export class Engine {
 		r.render(v.scene, v.camera);
 		v.ctx.clearRect(0, 0, w, h);
 		v.ctx.drawImage(this.gl, 0, this.gl.height - h, w, h, 0, 0, w, h);
+		if (v.soft?.to > 0) this.blur(v.ctx, w, h, v.soft);
+	}
+	/**
+	 * A long lens: from the top of the picture down to `to`, detail melts away. The strip is copied small and laid back
+	 * large, and the sharp picture is rubbed out underneath by exactly as much as the soft one is laid on.
+	 */
+	blur(c, w, h, { from, to }) {
+		const H = Math.ceil(h * to), s = 0.3, W = Math.max(1, Math.round(w * s)), q = Math.max(1, Math.round(H * s));
+		const b = (this.pad ??= document.createElement('canvas').getContext('2d'));
+		if (b.canvas.width < W || b.canvas.height < q) (b.canvas.width = Math.max(W, b.canvas.width)), (b.canvas.height = Math.max(q, b.canvas.height));
+		const fade = (g, k, y) => {
+			const f = g.createLinearGradient(0, from * y, 0, to * y);
+			f.addColorStop(0, `rgba(0,0,0,${k})`);
+			f.addColorStop(0.45, `rgba(0,0,0,${k * 0.8})`);
+			f.addColorStop(1, 'rgba(0,0,0,0)');
+			g.fillStyle = f;
+		};
+		b.globalCompositeOperation = 'copy';
+		b.imageSmoothingQuality = 'medium';
+		b.drawImage(this.gl, 0, this.gl.height - h, w, H, 0, 0, W, q);
+		b.globalCompositeOperation = 'destination-in';
+		fade(b, 0.9, h * s);
+		b.fillRect(0, 0, b.canvas.width, b.canvas.height);
+		c.globalCompositeOperation = 'destination-out';
+		fade(c, 0.9, h);
+		c.fillRect(0, 0, w, H);
+		c.globalCompositeOperation = 'lighter';
+		c.imageSmoothingQuality = 'medium';
+		c.drawImage(b.canvas, 0, 0, W, q, 0, 0, w, H);
+		c.globalCompositeOperation = 'source-over';
 	}
 	/** Draws whichever views are marked on. busy: the page is being scrolled, which always comes first. */
 	frame(dt, busy) {

@@ -126,7 +126,7 @@ export function surface(name, glsl, params = {}, uniforms = {}, decl = '') {
 	m.onBeforeCompile = (sh) => {
 		Object.assign(sh.uniforms, uniforms, { uN3: noiseCube(), uD: { value: tiles[detail] } });
 		sh.vertexShader = sh.vertexShader
-			.replace('#include <common>', '#include <common>\nattribute float aOcc; varying vec3 vP; varying vec3 vNo; varying vec2 vU; varying vec2 vSO; varying mat3 vO2V;')
+			.replace('#include <common>', '#include <common>\nattribute float aOcc; attribute vec4 aP; attribute vec3 aN; attribute vec4 aQ; varying vec3 vP; varying vec3 vNo; varying vec2 vU; varying vec2 vSO; varying mat3 vO2V;')
 			.replace(
 				'#include <begin_vertex>',
 				`#include <begin_vertex>
@@ -134,6 +134,9 @@ export function surface(name, glsl, params = {}, uniforms = {}, decl = '') {
 				#ifdef USE_INSTANCING
 				vSO.x = fract(float(gl_InstanceID) * .61803 + .137); o2v = o2v * mat3(instanceMatrix);
 				#endif
+				// A fused piece (see below) keeps its seed as a negative here; anywhere else this reads one.
+				if (aP.w < 0.) { vP = aP.xyz; vNo = aN; vSO.x = -1. - aP.w; vec4 q = aQ;
+				o2v = o2v * mat3(1.-2.*(q.y*q.y+q.z*q.z), 2.*(q.x*q.y+q.w*q.z), 2.*(q.x*q.z-q.w*q.y), 2.*(q.x*q.y-q.w*q.z), 1.-2.*(q.x*q.x+q.z*q.z), 2.*(q.y*q.z+q.w*q.x), 2.*(q.x*q.z+q.w*q.y), 2.*(q.y*q.z-q.w*q.x), 1.-2.*(q.x*q.x+q.y*q.y)); }
 				vO2V = o2v / max(length(o2v[0]), 1e-6);`
 			);
 		sh.fragmentShader = sh.fragmentShader
@@ -143,6 +146,7 @@ export function surface(name, glsl, params = {}, uniforms = {}, decl = '') {
 				varying vec3 vP; varying vec3 vNo; varying vec2 vU; varying vec2 vSO; varying mat3 vO2V;
 				uniform sampler2D uD;
 				${NOISE}
+				float gPx = 0.; // how much of the piece one pixel covers
 				vec3 gN = vec3(0.), gSss = vec3(0.), gThin = vec3(0.); float gAO = 1., gCoat = 1., gCN = .35, gOcc = 1.;
 				// The tile laid on from three sides: xyz is the slope, w the height.
 				vec4 det(vec3 p, vec3 n, float s){
@@ -165,6 +169,7 @@ export function surface(name, glsl, params = {}, uniforms = {}, decl = '') {
 				'#include <color_fragment>',
 				`#include <color_fragment>
 				vec3 sC = diffuseColor.rgb, sE = vec3(0.); float sR = roughness, sM = metalness, sH = 0., sA = diffuseColor.a;
+				gPx = length(fwidth(vP));
 				surf(vP, normalize(vNo), vU, vSO.x, sC, sR, sM, sH, sE, sA);
 				diffuseColor = vec4(sC, sA);`
 			)
@@ -172,10 +177,13 @@ export function surface(name, glsl, params = {}, uniforms = {}, decl = '') {
 			.replace('#include <metalnessmap_fragment>', 'float metalnessFactor = sM;')
 			.replace(
 				'#include <normal_fragment_maps>',
-				`normal = bumpN(-vViewPosition, normal, sH);
-				vec3 fineN = vO2V * gN; normal = normalize(normal + (fineN - normal*dot(fineN,normal)) * faceDirection);`
+				`// Ripples finer than a pixel or two come out as square blocks, so they fade away with distance.
+				normal = normalize(mix(normal, bumpN(-vViewPosition, normal, sH), smoothstep(.0075, .002, gPx)));
+				vec3 fineN = vO2V * gN; normal = normalize(normal + (fineN - normal*dot(fineN,normal)) * faceDirection);
+				// Along an outline a slope can end up facing away from the eye, which would light it as a black speck.
+				vec3 eye = normalize(vViewPosition); normal = normalize(normal + eye*max(0., .12 - dot(normal, eye)));`
 			)
-			.replace('#include <clearcoat_normal_fragment_begin>', '#ifdef USE_CLEARCOAT\nvec3 clearcoatNormal = normalize(mix(nonPerturbedNormal, normal, gCN));\n#endif')
+			.replace('#include <clearcoat_normal_fragment_begin>', '#ifdef USE_CLEARCOAT\nvec3 clearcoatNormal = normalize(mix(nonPerturbedNormal, normal, gCN)); clearcoatNormal = normalize(clearcoatNormal + eye*max(0., .12 - dot(clearcoatNormal, eye)));\n#endif')
 			.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += sE;')
 			.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= gCoat;\n#endif')
 			.replace(
@@ -204,6 +212,87 @@ export function surface(name, glsl, params = {}, uniforms = {}, decl = '') {
 	};
 	cache.set(name, m);
 	return m;
+}
+
+/* ------------------------------------------------------------------ fusing */
+/**
+ * Joins everything of one surface into a single piece. A slow processor spends its frame on the number of things it asks
+ * the graphics chip to draw, not on their size. Each vertex remembers where it was, and which way up, on the piece it came
+ * from, so the surfaces come out the same. Soup and anything see-through are left as they are.
+ * rest: awaited every few milliseconds, so that the page can go on moving.
+ */
+export async function fuse(group, rest = () => new Promise((f) => setTimeout(f))) {
+	let since = performance.now();
+	group.updateMatrixWorld(true);
+	const home = group.matrixWorld.clone().invert(), sets = new Map(), out = new THREE.Group();
+	group.traverse((m) => {
+		if (!m.isMesh || !m.visible) return;
+		const t = m.material, whole = t.transparent || t.transmission > 0 || t.isShaderMaterial || t.name === 'broth';
+		const key = whole ? m.uuid : t.uuid + m.castShadow + m.receiveShadow;
+		(sets.get(key) || sets.set(key, Object.assign([], { whole })).get(key)).push(m);
+	});
+	const mat = new THREE.Matrix4(), at = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3(), q = new THREE.Quaternion(), a = new THREE.Vector3(), b = new THREE.Vector3();
+	for (const set of sets.values()) {
+		const first = set[0];
+		if (set.whole) {
+			const o = first.clone(false);
+			mat.multiplyMatrices(home, first.matrixWorld).decompose(o.position, o.quaternion, o.scale);
+			out.add(o);
+			continue;
+		}
+		let nv = 0, ni = 0;
+		for (const m of set) {
+			const k = m.isInstancedMesh ? m.count : 1, g = m.geometry;
+			nv += g.attributes.position.count * k;
+			ni += (g.index ? g.index.count : g.attributes.position.count) * k;
+		}
+		const pos = new Float32Array(nv * 3), nor = new Int16Array(nv * 4), uv = new Float32Array(nv * 2), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+		const aP = new Float32Array(nv * 4), aN = new Int16Array(nv * 4), aQ = new Int16Array(nv * 4), aOcc = new Float32Array(nv);
+		let o = 0, e = 0;
+		for (const m of set) {
+			const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, O = g.attributes.aOcc, I = g.index;
+			for (let c = 0; c < (m.isInstancedMesh ? m.count : 1); c++) {
+				mat.multiplyMatrices(home, m.matrixWorld);
+				if (m.isInstancedMesh) m.getMatrixAt(c, at), mat.multiply(at);
+				nm.getNormalMatrix(mat);
+				mat.decompose(a, q, b);
+				if (performance.now() - since > 5) await rest(), (since = performance.now());
+				const seed = m.isInstancedMesh ? (c * 0.61803 + 0.137) % 1 : 0;
+				for (let i = 0; i < P.count; i++) {
+					const j = o + i;
+					v.fromBufferAttribute(P, i).toArray(aP, j * 4);
+					v.applyMatrix4(mat).toArray(pos, j * 3);
+					v.fromBufferAttribute(N, i).normalize();
+					aN[j * 4] = v.x * 32767; aN[j * 4 + 1] = v.y * 32767; aN[j * 4 + 2] = v.z * 32767;
+					v.applyMatrix3(nm).normalize();
+					nor[j * 4] = v.x * 32767; nor[j * 4 + 1] = v.y * 32767; nor[j * 4 + 2] = v.z * 32767;
+					aQ[j * 4] = q.x * 32767; aQ[j * 4 + 1] = q.y * 32767; aQ[j * 4 + 2] = q.z * 32767; aQ[j * 4 + 3] = q.w * 32767;
+					if (U) (uv[j * 2] = U.getX(i)), (uv[j * 2 + 1] = U.getY(i));
+					aP[j * 4 + 3] = -1 - seed;
+					if (O) aOcc[j] = O.isInstancedBufferAttribute ? O.getX(c) : O.getX(i);
+				}
+				// A mirrored piece would otherwise come out inside out.
+				const n = I ? I.count : P.count, flip = mat.determinant() < 0;
+				for (let i = 0; i < n; i++) {
+					const k = flip ? i - (i % 3) + (2 - (i % 3)) : i;
+					idx[e + i] = o + (I ? I.getX(k) : k);
+				}
+				o += P.count;
+				e += n;
+			}
+		}
+		const g = new THREE.BufferGeometry(), put = (n, arr, size, norm = false) => g.setAttribute(n, new THREE.BufferAttribute(arr, size, norm));
+		put('position', pos, 3);
+		put('normal', nor, 4, true);
+		if (first.material.userData.u) put('uv', uv, 2), put('aP', aP, 4), put('aN', aN, 4, true), put('aQ', aQ, 4, true), put('aOcc', aOcc, 1);
+		g.setIndex(new THREE.BufferAttribute(idx, 1));
+		const w = new THREE.Mesh(g, first.material);
+		w.castShadow = first.castShadow;
+		w.receiveShadow = first.receiveShadow;
+		w.renderOrder = first.renderOrder;
+		out.add(w);
+	}
+	return out;
 }
 
 /* ----------------------------------------------------------- contact shade */
